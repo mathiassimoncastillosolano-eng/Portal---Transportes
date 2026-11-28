@@ -247,6 +247,49 @@ class CambioViajeAgenciaIntegracionTest {
         assertEquals(1, idAsientoDelPasaje(pasajeVigente));
     }
 
+    // ---------- constancia del cambio (PDF de "Ver boleto") ----------
+
+    @Test
+    void unPasajeSinCambiosNoTieneConstancia() throws Exception {
+        assertEquals(404, get(constancia(pasajeVigente), jwtAgencia).statusCode());
+    }
+
+    @Test
+    void laConstanciaTraeElViajeAnteriorYElPagoDeLaDiferencia() throws Exception {
+        assertEquals(200, pagar(jwtAgencia, 5, "EFECTIVO", null, null, "clave-constancia-1").statusCode());
+
+        var r = get(constancia(pasajeVigente), jwtAgencia);
+        assertEquals(200, r.statusCode(), r.body());
+        JsonNode datos = cuerpo(r);
+        JsonNode anterior = datos.get("anterior");
+        assertEquals("Lima", anterior.get("origen").asText());
+        assertEquals("Cusco", anterior.get("destino").asText());
+        assertEquals("2026-10-19", anterior.get("fechaSalida").asText());
+        assertEquals("08:00", anterior.get("horaSalida").asText());
+        assertEquals("12A", anterior.get("asiento").asText());
+        assertEquals("Bus Cama", anterior.get("bus").asText());
+        assertEquals(43.00, datos.get("importePagado").asDouble());
+        assertEquals(55.00, datos.get("tarifaNueva").asDouble());
+        assertEquals("SUPERIOR", datos.get("escenario").asText());
+        assertEquals(12.00, datos.get("diferenciaCobrada").asDouble());
+
+        // El gerente también puede descargarla (solo lectura).
+        assertEquals(200, get(constancia(pasajeVigente), jwtGerente).statusCode());
+    }
+
+    @Test
+    void unCambioAlMismoPrecioNoTieneCobro() throws Exception {
+        assertEquals(200, confirmar(jwtAgencia, 8, 4, false).statusCode());
+
+        JsonNode datos = cuerpo(get(constancia(pasajeVigente), jwtAgencia));
+        assertEquals("IGUAL", datos.get("escenario").asText());
+        assertEquals(0.00, datos.get("diferenciaCobrada").asDouble());
+    }
+
+    String constancia(int idPasaje) {
+        return "/api/pasajes/" + idPasaje + "/constancia-cambio";
+    }
+
     // ---------- pago de la diferencia ----------
 
     @Test

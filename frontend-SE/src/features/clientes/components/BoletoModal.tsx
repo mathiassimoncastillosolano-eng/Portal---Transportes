@@ -3,6 +3,9 @@ import { ArrowRight, Download } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
+import { datosPdfCambio } from '@/features/pasajes/pdfCambio/datosConstancia'
+import { descargarPdfCambio } from '@/features/pasajes/pdfCambio/pdfCambioViaje'
+import { cambioViajeService } from '@/services/api/cambioViajeService'
 import { useToastStore } from '@/stores/toastStore'
 import type { ViajeHistorial } from '@/types/cliente'
 import { cn } from '@/utils/cn'
@@ -31,7 +34,13 @@ export function BoletoModal({ viaje, onClose }: BoletoModalProps) {
     if (!viaje) return
     setDescargando(true)
     try {
-      await descargarPdfBoleto(viaje)
+      // Pasaje con cambio de viaje: constancia del cambio. Si no, el boleto de siempre.
+      if (viaje.cambiado) {
+        const cambio = await cambioViajeService.obtenerConstancia(viaje.idPasaje)
+        await descargarPdfCambio(datosPdfCambio(viaje, cambio))
+      } else {
+        await descargarPdfBoleto(viaje)
+      }
     } catch {
       pushToast({ tone: 'danger', title: 'No se pudo generar el PDF', description: 'Inténtalo de nuevo en unos segundos.' })
     } finally {

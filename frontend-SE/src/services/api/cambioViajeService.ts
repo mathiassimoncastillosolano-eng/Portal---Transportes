@@ -1,5 +1,6 @@
 import type {
   ConfirmacionCambio,
+  ConstanciaCambio,
   CotizacionCambio,
   ElegibilidadCambio,
   IntentoPagoCambio,
@@ -48,6 +49,11 @@ export const cambioViajeService = {
 
   listarIntentos(idPasaje: number) {
     return solicitarApi<IntentoPagoCambio[]>(`${ruta(idPasaje)}/pagos`)
+  },
+
+  // Datos del último cambio para la constancia en PDF. Usa otra ruta porque el gerente también la descarga.
+  obtenerConstancia(idPasaje: number) {
+    return solicitarApi<ConstanciaCambio>(`/api/pasajes/${idPasaje}/constancia-cambio`)
   },
 
   // Suelta todos los asientos reservados en la sesión. keepalive: el navegador termina el envío

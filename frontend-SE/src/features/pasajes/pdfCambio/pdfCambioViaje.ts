@@ -1,6 +1,6 @@
-import logoClaro from '@/assets/logo/logo-claro.png'
 import { formatearPrecio } from '@/features/clientes/utils/boleto'
 import { formatearFecha, formatearFechaHora, nombrePropio } from '@/utils/formato'
+import { AZUL, cargarLogo, GRIS, VERDE, VERDE_OSCURO, type Color } from './estiloPdf'
 
 export interface ViajePdf {
   origen: string
@@ -24,17 +24,11 @@ export interface DatosCambioPdf {
   escenario: 'IGUAL' | 'SUPERIOR' | 'INFERIOR'
   diferenciaCobrada: number
   diferenciaNoDevuelta: number
-  metodoPago: 'Efectivo' | 'Yape' | 'Tarjeta' | null
   fechaCambio: string // ISO '2026-11-24T10:30:00'
 }
 
 type Fila = [string, string]
-type Color = [number, number, number]
 
-const AZUL: Color = [10, 75, 91]
-const GRIS: Color = [83, 102, 112]
-const VERDE: Color = [16, 185, 129]
-const VERDE_OSCURO: Color = [21, 128, 61]
 const AMBAR: Color = [176, 118, 20]
 
 const TITULO = 'CONSTANCIA DE CAMBIO DE VIAJE'
@@ -50,7 +44,7 @@ function resultadoCambio(datos: DatosCambioPdf) {
     return {
       titulo: 'Pago adicional por diferencia de tarifa',
       monto: formatearPrecio(datos.diferenciaCobrada, datos.moneda) as string | null,
-      detalle: `Método de pago: ${datos.metodoPago ?? '—'}` as string | null,
+      detalle: null as string | null,
       acento: AZUL,
     }
   }
@@ -100,20 +94,6 @@ export function contenidoPdfCambio(datos: DatosCambioPdf) {
     resultado: resultadoCambio(datos),
     nota: NOTA,
     archivo: nombreArchivoPdfCambio(datos.numeroBoleto),
-  }
-}
-
-async function cargarLogo(): Promise<string | null> {
-  try {
-    const blob = await (await fetch(logoClaro)).blob()
-    return await new Promise<string>((resolver, rechazar) => {
-      const lector = new FileReader()
-      lector.onload = () => resolver(lector.result as string)
-      lector.onerror = () => rechazar(lector.error)
-      lector.readAsDataURL(blob)
-    })
-  } catch {
-    return null // sin logo el PDF se genera igual
   }
 }
 

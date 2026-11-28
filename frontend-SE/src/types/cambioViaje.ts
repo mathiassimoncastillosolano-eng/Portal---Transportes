@@ -80,3 +80,21 @@ export interface IntentoPagoCambio {
   numeroOperacion: string | null
   fecha: string
 }
+
+/** Datos del último cambio de un pasaje, para la constancia en PDF (GET /api/pasajes/{id}/constancia-cambio). */
+export interface ConstanciaCambio {
+  anterior: {
+    origen: string
+    destino: string
+    fechaSalida: string
+    horaSalida: string
+    asiento: string
+    bus: string | null
+  }
+  importePagado: number
+  tarifaNueva: number
+  escenario: 'IGUAL' | 'SUPERIOR' | 'INFERIOR'
+  diferenciaCobrada: number
+  diferenciaNoDevuelta: number
+  fechaCambio: string
+}
