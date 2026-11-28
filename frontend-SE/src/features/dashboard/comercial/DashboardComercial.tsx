@@ -8,9 +8,9 @@ import { serviciosGlobalesEjemplo } from './datosDetalleEjemplo'
 import { IncidenciasResumen, PanoramaRutas, SalidasImpulso } from './OperacionDashboard'
 import { DetalleCanal } from './DetalleCanal'
 import { TemaComercial } from './TemaComercial'
+import { useEstadoComercial, type Periodo, type SeccionComercial } from './estadoComercial'
 import './comparacion-canales.css'
 
-type Periodo = 7 | 30 | 90
 type MetricaCanal = 'pasajes' | 'ingresos'
 type Vista = Canal | 'rutas' | null
 
@@ -19,6 +19,10 @@ interface Props {
   fechaCorte: string
   modoEjemplo?: boolean
   integrado?: boolean
+  /** Con menú lateral: qué pantalla mostrar. Sin esto (vista suelta) se navega con botones internos. */
+  seccion?: SeccionComercial
+  /** Con menú lateral: cambia de pantalla (el menú lateral la marca como activa). */
+  onNavegar?: (seccion: Exclude<SeccionComercial, 'resumen'>) => void
 }
 
 const moneda = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', maximumFractionDigits: 0 })
@@ -162,6 +166,28 @@ function serieTendencia(dias: VentasDia[], periodo: Periodo, metrica: MetricaCan
   }))
 }
 
+/** Pestañas de "Ventas por canal". */
+function PestanasCanal({ canal, onCambiar }: { canal: Canal; onCambiar: (canal: Canal) => void }) {
+  const opciones: { valor: Canal; etiqueta: string; Icono: typeof Globe2; color: string }[] = [
+    { valor: 'web', etiqueta: 'Web', Icono: Globe2, color: 'var(--canal-web)' },
+    { valor: 'agencia', etiqueta: 'Agencia', Icono: Building2, color: 'var(--canal-agencia)' },
+  ]
+  return (
+    <div className="inline-flex rounded-2xl border border-border bg-surface-card p-1.5 shadow-sm" role="tablist" aria-label="Canal de venta">
+      {opciones.map(({ valor, etiqueta, Icono, color }) => {
+        const activa = canal === valor
+        return (
+          <button key={valor} type="button" role="tab" aria-selected={activa} onClick={() => onCambiar(valor)}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${activa ? (valor === 'web' ? 'text-on-cta shadow-sm' : 'text-white shadow-sm') : 'text-text-500 hover:bg-surface-sunken hover:text-text-900'}`}
+            style={activa ? { backgroundColor: color } : undefined}>
+            <Icono size={16} aria-hidden="true" />{etiqueta}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function Encabezado({ integrado }: { integrado: boolean }) {
   if (integrado) return null
   return (
@@ -192,10 +218,21 @@ function SelectorPeriodo({ periodo, onChange }: { periodo: Periodo; onChange: (p
   )
 }
 
-export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, integrado = false }: Props) {
-  const [periodo, setPeriodo] = useState<Periodo>(30)
+export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, integrado = false, seccion, onNavegar }: Props) {
+  const periodo = useEstadoComercial((s) => s.periodo)
+  const setPeriodo = useEstadoComercial((s) => s.setPeriodo)
+  const canalElegido = useEstadoComercial((s) => s.canal)
+  const setCanal = useEstadoComercial((s) => s.setCanal)
   const [metrica, setMetrica] = useState<MetricaCanal>('pasajes')
-  const [vista, setVista] = useState<Vista>(null)
+  const [vistaLocal, setVistaLocal] = useState<Vista>(null)
+  const conMenu = seccion !== undefined
+  // Con menú lateral la pantalla la decide la sección activa; en la vista suelta, los botones.
+  const vista: Vista = conMenu ? (seccion === 'canales' ? canalElegido : seccion === 'rutas' ? 'rutas' : null) : vistaLocal
+  const verCanal = (canal: Canal) => {
+    setCanal(canal)
+    if (onNavegar) onNavegar('canales')
+    else setVistaLocal(canal)
+  }
 
   const datos = useMemo(() => [...dias].sort((a, b) => a.fecha.localeCompare(b.fecha)), [dias])
   const actual = datos.slice(-periodo)
@@ -217,8 +254,10 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
   if (vista === 'web' || vista === 'agencia') {
     return (
       <DetalleCanal
+        key={vista}
         canal={vista}
-        onClose={() => setVista(null)}
+        onClose={conMenu ? undefined : () => setVistaLocal(null)}
+        pestanas={conMenu ? <PestanasCanal canal={vista} onCambiar={setCanal} /> : undefined}
         periodo={periodo}
         onPeriodoChange={setPeriodo}
         totales={vista === 'web' ? hoy.web : hoy.agencia}
@@ -234,7 +273,7 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
       <div className={integrado ? 'text-text-900' : 'min-h-screen bg-surface text-text-900'}>
         <Encabezado integrado={integrado} />
         <Contenedor className={claseContenedor}>
-          <button type="button" onClick={() => setVista(null)} className="inline-flex items-center gap-2 text-sm font-semibold text-accent-text hover:underline"><ArrowLeft size={17} aria-hidden="true" />Volver al resumen</button>
+          {!conMenu && <button type="button" onClick={() => setVistaLocal(null)} className="inline-flex items-center gap-2 text-sm font-semibold text-accent-text hover:underline"><ArrowLeft size={17} aria-hidden="true" />Volver al resumen</button>}
           <div className="flex flex-wrap items-end justify-between gap-5">
             <div>
               <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-accent-text"><MapIcon size={16} aria-hidden="true" />Panorama operativo</p>
@@ -259,7 +298,7 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
       <Contenedor className={claseContenedor}>
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-accent-text">Resumen de ventas</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-accent-text">{conMenu ? 'Resumen general' : 'Resumen de ventas'}</p>
             <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Resultados comerciales</h1>
             <p className="mt-2 text-sm text-text-500">Del {fechaVisible(inicio)} al {fechaVisible(fechaCorte)} · comparación con los {periodo} días anteriores.</p>
           </div>
@@ -290,8 +329,8 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
             </div>
           </div>
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
-            <CanalCard nombre="Web" icono={<Globe2 size={20} />} color="var(--canal-web)" valor={hoy.web} total={hoy.total} anterior={antes.web} totalAnterior={antes.total} metrica={metrica} onVerDetalles={() => setVista('web')} />
-            <CanalCard nombre="Agencia" icono={<Building2 size={20} />} color="var(--canal-agencia)" valor={hoy.agencia} total={hoy.total} anterior={antes.agencia} totalAnterior={antes.total} metrica={metrica} onVerDetalles={() => setVista('agencia')} />
+            <CanalCard nombre="Web" icono={<Globe2 size={20} />} color="var(--canal-web)" valor={hoy.web} total={hoy.total} anterior={antes.web} totalAnterior={antes.total} metrica={metrica} onVerDetalles={() => verCanal('web')} />
+            <CanalCard nombre="Agencia" icono={<Building2 size={20} />} color="var(--canal-agencia)" valor={hoy.agencia} total={hoy.total} anterior={antes.agencia} totalAnterior={antes.total} metrica={metrica} onVerDetalles={() => verCanal('agencia')} />
           </div>
         </section>
 
@@ -327,11 +366,11 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
 
         <IncidenciasResumen datos={operacion} periodo={periodo} />
 
-        <button type="button" onClick={() => setVista('rutas')} className="flex w-full items-center gap-4 rounded-2xl border border-border bg-surface-card p-5 text-left shadow-sm transition-colors hover:bg-surface-sunken sm:p-6">
+        {!conMenu && <button type="button" onClick={() => setVistaLocal('rutas')} className="flex w-full items-center gap-4 rounded-2xl border border-border bg-surface-card p-5 text-left shadow-sm transition-colors hover:bg-surface-sunken sm:p-6">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-50 text-accent-text"><MapIcon size={20} aria-hidden="true" /></span>
           <span className="min-w-0"><span className="block font-display text-lg font-bold text-text-900">Ver rutas y ocupación</span><span className="block text-sm text-text-500">Ocupación por ruta, rutas de mayor ingreso y distribución por servicio.</span></span>
           <ArrowRight size={20} className="ml-auto shrink-0 text-text-500" aria-hidden="true" />
-        </button>
+        </button>}
 
         <p className="text-xs text-text-500">{modoEjemplo ? 'Esta vista usa cifras simuladas para revisar el diseño. No representa ventas registradas en la base de datos.' : 'Los resultados se calculan con ventas confirmadas de ambos canales.'}</p>
       </Contenedor>
