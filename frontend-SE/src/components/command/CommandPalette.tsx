@@ -7,6 +7,8 @@ import {
   Search,
   SearchX,
   LogOut,
+  Map as MapIcon,
+  ShoppingCart,
   Ticket,
   UserRoundPen,
   UserRoundSearch,
@@ -70,7 +72,9 @@ function PaletaAbierta() {
     const icono = 'h-4 w-4'
     return [
       { id: 'registrar', titulo: 'Registrar pasaje', descripcion: 'Iniciar una venta de pasaje', icono: <Ticket className={icono} />, claves: 'venta vender nuevo boleto', permiso: 'pasajes:registrar', ejecutar: ir('registrar-pasaje') },
-      { id: 'ventas', titulo: 'Ver ventas', descripcion: 'Ingresos y ocupación en el Dashboard', icono: <LayoutDashboard className={icono} />, claves: 'ingresos dashboard kpi', permiso: 'dashboard:ver', ejecutar: ir('dashboard') },
+      { id: 'ventas', titulo: 'Resumen general', descripcion: 'Indicadores, canales y tendencia', icono: <LayoutDashboard className={icono} />, claves: 'ingresos dashboard kpi resumen ventas', permiso: 'dashboard:ver', ejecutar: ir('dashboard') },
+      { id: 'canales', titulo: 'Ventas por canal', descripcion: 'Detalle de Web y Agencia', icono: <ShoppingCart className={icono} />, claves: 'web agencia canal portal mostrador', permiso: 'dashboard:ver', ejecutar: ir('ventas-canal') },
+      { id: 'rutas', titulo: 'Rutas y ocupación', descripcion: 'Ocupación, orígenes, destinos y servicios', icono: <MapIcon className={icono} />, claves: 'rutas ocupacion origen destino servicio asientos', permiso: 'dashboard:ver', ejecutar: ir('rutas-ocupacion') },
       { id: 'pasajero', titulo: 'Buscar pasajero', descripcion: 'Por documento o nombre', icono: <UserRoundSearch className={icono} />, claves: 'cliente dni documento', permiso: 'pasajes:registrar', ejecutar: ir('clientes') },
       { id: 'viaje', titulo: 'Consultar viaje', descripcion: 'Estado y manifiesto de un viaje', icono: <BookOpenCheck className={icono} />, claves: 'manifiesto codigo', pronto: true },
       { id: 'perfil', titulo: 'Mi perfil', descripcion: 'Editar nombre y número de celular', icono: <UserRoundPen className={icono} />, claves: 'cuenta datos correo telefono celular editar', ejecutar: ir('perfil') },

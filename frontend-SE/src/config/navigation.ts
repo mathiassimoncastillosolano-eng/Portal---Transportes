@@ -1,4 +1,4 @@
-import { LayoutDashboard, Receipt, Ticket, UserRound, Users } from 'lucide-react'
+import { LayoutDashboard, Map as MapIcon, Receipt, ShoppingCart, Ticket, UserRound, Users } from 'lucide-react'
 import type { AuthUser } from '@/types/auth'
 import type { NavEntry, NavItem } from '@/types/navigation'
 import { hasPermission } from '@/stores/authStore'
@@ -32,9 +32,13 @@ export const navigationConfig: NavEntry[] = [
   {
     kind: 'section',
     section: {
-      id: 'supervision',
-      label: 'Supervisión',
-      items: [{ id: 'dashboard', title: 'Dashboard', sectionId: 'dashboard', icon: LayoutDashboard, requiredPermission: 'dashboard:ver' }],
+      id: 'gerencia',
+      label: 'Gerencia',
+      items: [
+        { id: 'dashboard', title: 'Resumen general', sectionId: 'dashboard', icon: LayoutDashboard, requiredPermission: 'dashboard:ver' },
+        { id: 'ventas-canal', title: 'Ventas por canal', sectionId: 'ventas-canal', icon: ShoppingCart, requiredPermission: 'dashboard:ver' },
+        { id: 'rutas-ocupacion', title: 'Rutas y ocupación', sectionId: 'rutas-ocupacion', icon: MapIcon, requiredPermission: 'dashboard:ver' },
+      ],
     },
   },
   {

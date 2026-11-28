@@ -10,7 +10,9 @@ export function renderSection(sectionId: string) {
   if (sectionId === 'registrar-pasaje') return <RegistrarPasajeSection />
   if (sectionId === 'pasajes') return <PasajesSection />
   if (sectionId === 'clientes') return <ClientesSection />
-  if (sectionId === 'dashboard') return <DashboardLazy />
+  if (sectionId === 'dashboard') return <DashboardLazy seccion="resumen" />
+  if (sectionId === 'ventas-canal') return <DashboardLazy seccion="canales" />
+  if (sectionId === 'rutas-ocupacion') return <DashboardLazy seccion="rutas" />
   if (sectionId === 'perfil') return <PerfilView />
 
   const contexto = findNavContext(sectionId)

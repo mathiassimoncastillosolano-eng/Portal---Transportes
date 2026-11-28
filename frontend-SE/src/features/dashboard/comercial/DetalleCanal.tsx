@@ -14,7 +14,10 @@ import { TemaComercial } from './TemaComercial'
 
 interface Props {
   canal: Canal
-  onClose: () => void
+  /** Botón "Volver al resumen" (solo en la vista suelta). */
+  onClose?: () => void
+  /** Pestañas Web | Agencia cuando se abre desde el menú lateral. */
+  pestanas?: ReactNode
   periodo: 7 | 30 | 90
   onPeriodoChange: (periodo: 7 | 30 | 90) => void
   totales: Totales
@@ -323,7 +326,7 @@ function RankingRutas({ filas }: { filas: Resumen[] }) {
   )
 }
 
-export function DetalleCanal({ canal, onClose, periodo, onPeriodoChange, totales, anteriores, otroCanal, integrado = false }: Props) {
+export function DetalleCanal({ canal, onClose, pestanas, periodo, onPeriodoChange, totales, anteriores, otroCanal, integrado = false }: Props) {
   useEffect(() => { window.scrollTo(0, 0) }, [])
   const [servicio, setServicio] = useState('todos')
   const [ciudadSalida, setCiudadSalida] = useState('todas')
@@ -370,7 +373,8 @@ export function DetalleCanal({ canal, onClose, periodo, onPeriodoChange, totales
       </header>}
 
       <Contenedor className={integrado ? 'mx-auto w-full max-w-[1400px] space-y-6' : 'mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8'}>
-        <button type="button" onClick={onClose} className="inline-flex items-center gap-2 text-sm font-semibold text-accent-text hover:underline"><ArrowLeft size={17} aria-hidden="true" />Volver al resumen</button>
+        {onClose && <button type="button" onClick={onClose} className="inline-flex items-center gap-2 text-sm font-semibold text-accent-text hover:underline"><ArrowLeft size={17} aria-hidden="true" />Volver al resumen</button>}
+        {pestanas}
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
             <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-accent-text">{esWeb ? <Globe2 size={16} /> : <Building2 size={16} />} Detalle del canal {nombreCanal}</p>
