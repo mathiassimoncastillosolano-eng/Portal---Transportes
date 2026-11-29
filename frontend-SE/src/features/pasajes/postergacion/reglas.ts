@@ -146,6 +146,7 @@ export function pasajeDespuesDelCambio(
     asiento: confirmacion.asientoNuevo,
     piso: asiento.piso,
     bus: viaje.tipoBus,
+    cambiado: true,
     precio: pasaje.precio === null ? null : pasaje.precio + confirmacion.importeAdicional,
   }
 }
