@@ -10,6 +10,7 @@ import type {
 } from '@/types/consultaViaje'
 import type { ClienteDetalle, ConsultaClientes, IndicadoresClientes, PaginaClientes } from '@/types/cliente'
 import type { ConsultaDashboard, DatosDashboard, OpcionesDashboard } from '@/types/dashboard'
+import type { DatosComercial } from '@/types/dashboardComercial'
 import type { ConsultaPasajes, OpcionesFiltroPasajes, PaginaPasajes } from '@/types/listadoPasajes'
 import type { MetodoPago } from '@/types/pago'
 import type { Servicio } from '@/types/servicio'
@@ -41,6 +42,11 @@ export interface DashboardService {
   obtenerDashboard(consulta: ConsultaDashboard): Promise<DatosDashboard>
   /** Agencias, servicios y destinos para los filtros, y la fecha "hoy" del sistema. */
   obtenerOpciones(): Promise<OpcionesDashboard>
+}
+
+/** Pantallas de Gerencia: los hechos de los últimos 180 días (el frontend los suma por período). */
+export interface DashboardComercialService {
+  obtener(): Promise<DatosComercial>
 }
 
 export interface ClientesService {

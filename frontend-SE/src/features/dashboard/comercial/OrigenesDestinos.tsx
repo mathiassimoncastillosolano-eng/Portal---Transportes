@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Flag, MapPin, Trophy } from 'lucide-react'
-import type { Canal, Totales } from './modelo'
+import type { PasajeComercial } from '@/types/dashboardComercial'
+import type { Canal } from './modelo'
 import { participacion } from './modelo'
-import { datosDetalleEjemplo, type VentaDetalle } from './datosDetalleEjemplo'
+import { CANAL_API, detallePorRuta } from './calculos'
+import type { VentaDetalle } from './modelo'
 
 interface Props {
-  web: Totales
-  agencia: Totales
+  /** Pasajes del período de ambos canales. */
+  pasajes: PasajeComercial[]
 }
 
 interface Ciudad {
@@ -48,6 +50,7 @@ function RankingCiudades({ titulo, detalle, ciudades, Icono, paleta }: { titulo:
     <article className="flex flex-col rounded-2xl border border-border bg-surface-card p-5 shadow-sm sm:p-6">
       <h3 className="flex items-center gap-2 font-display text-lg font-bold text-text-900"><Icono size={18} aria-hidden="true" />{titulo}</h3>
       <p className="mt-1 text-sm text-text-500">{detalle}</p>
+      {!lider && <p className="mt-4 rounded-xl bg-surface-sunken p-4 text-sm text-text-500">No hay pasajes vendidos con este filtro.</p>}
       {lider && (
         <div className="mt-4 flex items-center gap-3 rounded-xl p-4" style={{ backgroundColor: paleta[0], color: textoSobrePastel }}>
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/45"><Trophy size={22} aria-hidden="true" /></span>
@@ -81,12 +84,9 @@ function RankingCiudades({ titulo, detalle, ciudades, Icono, paleta }: { titulo:
 }
 
 /** Orígenes y destinos de toda la red, con opción de ver un solo canal. */
-export function OrigenesDestinos({ web, agencia }: Props) {
+export function OrigenesDestinos({ pasajes }: Props) {
   const [filtro, setFiltro] = useState<Filtro>('todos')
-  const filas = [
-    ...(filtro !== 'agencia' ? datosDetalleEjemplo('web', web) : []),
-    ...(filtro !== 'web' ? datosDetalleEjemplo('agencia', agencia) : []),
-  ]
+  const filas = detallePorRuta(filtro === 'todos' ? pasajes : pasajes.filter((pasaje) => pasaje.canal === CANAL_API[filtro]))
   const opciones: { valor: Filtro; etiqueta: string }[] = [
     { valor: 'todos', etiqueta: 'Todos' }, { valor: 'web', etiqueta: 'Web' }, { valor: 'agencia', etiqueta: 'Agencia' },
   ]
