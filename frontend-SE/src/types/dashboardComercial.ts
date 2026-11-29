@@ -16,6 +16,10 @@ export interface PasajeComercial {
   /** Día y hora de salida del viaje. */
   salida: string
   idViaje: number
+  /** Solo en agencia: el empleado que cobró, su nombre y la ciudad de su agencia. En la web vienen en null. */
+  idEmpleado: number | null
+  vendedor: string | null
+  sede: string | null
 }
 
 export interface IncidenciaComercial {

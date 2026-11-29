@@ -51,9 +51,10 @@ public class DashboardComercialServicio {
         LocalDate hoy = ahora.toLocalDate();
         LocalDate desde = hoy.minusDays(DIAS_DE_HISTORIA - 1);
 
-        // Las incidencias vienen de dos tablas; se juntan y se ordenan por fecha.
+        // Las incidencias vienen de varias tablas; se juntan y se ordenan por fecha.
         List<IncidenciaDto> incidencias = new ArrayList<>(repositorio.postergaciones(entornoValido, desde, hoy));
         incidencias.addAll(repositorio.pagosConProblema(entornoValido, desde, hoy));
+        incidencias.addAll(repositorio.cobrosRechazadosEnAgencia(entornoValido, desde, hoy));
         incidencias.sort(Comparator.comparing(IncidenciaDto::fecha));
 
         List<SalidaRiesgoDto> enRiesgo = repositorio.salidasConBajaVenta(entornoValido, ahora,

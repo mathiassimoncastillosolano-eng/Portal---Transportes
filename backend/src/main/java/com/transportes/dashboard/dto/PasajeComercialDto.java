@@ -16,7 +16,11 @@ import java.time.LocalDateTime;
  * @param metodoPago Tarjeta, Yape, Efectivo, Transferencia u Otro
  * @param salida     día y hora de salida del viaje
  * @param idViaje    viaje del pasaje (sirve para contar salidas distintas)
+ * @param idEmpleado en agencia, el empleado que cobró; null en la web
+ * @param vendedor   en agencia, nombre del empleado; null en la web
+ * @param sede       en agencia, ciudad de la agencia del empleado (null si no tiene agencia o si es web)
  */
 public record PasajeComercialDto(int idVenta, String canal, LocalDateTime fechaVenta, BigDecimal precio,
-        String origen, String destino, String servicio, String metodoPago, LocalDateTime salida, long idViaje) {
+        String origen, String destino, String servicio, String metodoPago, LocalDateTime salida, long idViaje,
+        Integer idEmpleado, String vendedor, String sede) {
 }

@@ -73,6 +73,15 @@ export interface VentaDetalle {
   viajes: number
 }
 
+/** Ventas de un empleado de agencia. */
+export interface Vendedor {
+  idEmpleado: number
+  nombre: string
+  sede: string
+  pasajes: number
+  ingresos: number
+}
+
 export interface IncidenciasCanal {
   postergaciones: number
   reembolsos: number

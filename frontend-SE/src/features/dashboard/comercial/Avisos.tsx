@@ -1,10 +1,11 @@
 import { Building2 } from 'lucide-react'
-import type { DatosComercial } from '@/types/dashboardComercial'
 
-/** Etiqueta junto al selector de período: de dónde salen las cifras. */
-export function EtiquetaDatos({ modoEjemplo, entorno }: { modoEjemplo: boolean; entorno: DatosComercial['entorno'] }) {
+/**
+ * Etiqueta junto al selector de período. Solo aparece en la vista suelta (dashboard-comercial.html), que usa datos
+ * inventados. En el SE no se muestra nada, aunque el backend envíe compras de prueba (SANDBOX).
+ */
+export function EtiquetaDatos({ modoEjemplo }: { modoEjemplo: boolean }) {
   if (modoEjemplo) return <span className="rounded-full bg-warning-50 px-3 py-1.5 text-xs font-bold text-warning-text">Datos de ejemplo</span>
-  if (entorno === 'SANDBOX') return <span className="rounded-full bg-surface-sunken px-3 py-1.5 text-xs font-bold text-text-700" title="Compras hechas con pagos de prueba (SANDBOX)">Compras de prueba</span>
   return null
 }
 

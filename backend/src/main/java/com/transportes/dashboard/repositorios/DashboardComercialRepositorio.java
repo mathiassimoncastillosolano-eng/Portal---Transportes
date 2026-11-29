@@ -19,44 +19,64 @@ import com.transportes.dashboard.dto.SalidaRiesgoDto;
 /**
  * Consultas de solo lectura para el Dashboard comercial del gerente (patrón Repositorio: todo el SQL vive aquí).
  *
- * Una venta cuenta cuando está pagada, su pago está aprobado y no fue reembolsada (la misma regla que usa
- * DashboardRepositorio).
+ * Una venta cuenta cuando está pagada, su cobro está aprobado y no fue reembolsada.
  *
- * Canal de venta: la tabla venta todavía no guarda si la compra se hizo en el Portal Web o en el mostrador de una
- * agencia, y hoy el Sistema Empresarial no registra ventas. Por eso todas las ventas salen como WEB (constante
- * CANAL_VENTA). Cuando exista la columna venta.canal, basta con cambiar esa constante por "ve.canal".
+ * Canal de venta (sin cambiar la base de datos): la tabla venta no guarda el canal, pero cada cobro hecho en el
+ * mostrador del Sistema Empresarial queda en auditoria_pago con concepto VENTA, el resultado y el empleado que cobró.
+ * Por eso:
+ *   - AGENCIA = la venta tiene un cobro VENTA aprobado en auditoria_pago (de ahí salen el empleado y su sede).
+ *   - WEB     = todas las demás (el Portal cobra con Culqi y guarda el pago en la tabla pago).
+ * Mientras el Sistema Empresarial no registre ventas de mostrador, todas salen como WEB.
  */
 @Repository
 public class DashboardComercialRepositorio {
 
-    /** Canal de cada venta. Ver el comentario de la clase. */
-    private static final String CANAL_VENTA = "'WEB'";
+    /**
+     * Cobros de una venta (alias ve = venta): pg = pago del Portal; ap = cobro aprobado en el mostrador.
+     * Hay como máximo uno de cada uno: pago tiene id_venta único y la base tiene el índice único
+     * uq_auditoria_pago_venta_aprobada (un solo cobro VENTA aprobado por venta).
+     */
+    private static final String JOIN_COBROS = """
+            LEFT JOIN pago pg ON pg.id_venta = ve.id_venta
+            LEFT JOIN auditoria_pago ap ON ap.id_venta = ve.id_venta
+                                       AND ap.concepto = 'VENTA'
+                                       AND UPPER(ap.resultado) = 'APROBADO'
+            """;
 
-    /** Reglas que debe cumplir una venta para contar (se usa junto con los alias ve = venta y pg = pago). */
+    /** Reglas que debe cumplir una venta para contar (usa los alias ve, pg y ap). */
     private static final String VENTA_VALIDA = """
             ve.entorno = :entorno
               AND UPPER(ve.estado_venta) = 'PAGADA'
-              AND UPPER(pg.estado_pago) = 'APROBADO'
+              AND (UPPER(pg.estado_pago) = 'APROBADO' OR ap.id_auditoria_pago IS NOT NULL)
               AND NOT EXISTS (SELECT 1 FROM operacion_pago op
                               WHERE op.id_venta = ve.id_venta AND UPPER(op.estado) = 'REEMBOLSADO')
             """;
 
-    /** Pasajes vendidos del período, con su ruta, servicio y método de pago. */
+    /** Pasajes vendidos del período, con su canal, ruta, servicio, método de pago y (en agencia) quién vendió. */
     private static final String SQL_PASAJES = """
             SELECT ve.id_venta,
-                   %s AS canal,
+                   CASE WHEN ap.id_auditoria_pago IS NOT NULL THEN 'AGENCIA' ELSE 'WEB' END AS canal,
                    ve.fecha_venta,
                    pa.precio,
                    uo.nombre AS origen,
                    ud.nombre AS destino,
                    tb.nombre_tipo AS servicio,
-                   mp.nombre_metodo AS metodo,
+                   COALESCE(mpa.nombre_metodo, mp.nombre_metodo) AS metodo,
                    (v.fecha_salida + v.hora_salida) AS salida,
-                   v.id_viaje
+                   v.id_viaje,
+                   ap.id_empleado,
+                   us.nombres AS vendedor_nombres,
+                   us.apellidos AS vendedor_apellidos,
+                   usede.nombre AS sede
             FROM pasaje pa
             JOIN venta ve ON ve.id_venta = pa.id_venta
-            JOIN pago pg ON pg.id_venta = ve.id_venta
+            %s
             LEFT JOIN metodo_pago mp ON mp.id_metodo_pago = pg.id_metodo_pago
+            LEFT JOIN metodo_pago mpa ON mpa.id_metodo_pago = ap.id_metodo_pago
+            LEFT JOIN empleado em ON em.id_empleado = ap.id_empleado
+            LEFT JOIN usuario us ON us.id_usuario = em.id_usuario
+            LEFT JOIN agencia asede ON asede.id_agencia = em.id_agencia
+            LEFT JOIN ubicacion usede ON usede.id_ubicacion = asede.id_ubicacion
             JOIN viaje_asiento va ON va.id_viaje_asiento = pa.id_viaje_asiento
             JOIN viaje v ON v.id_viaje = va.id_viaje
             JOIN programacion_viaje pv ON pv.id_programacion = v.id_programacion
@@ -71,7 +91,7 @@ public class DashboardComercialRepositorio {
               AND ve.fecha_venta >= :desde
               AND ve.fecha_venta < :diaSiguienteAlHasta
             ORDER BY ve.fecha_venta, pa.id_pasaje
-            """.formatted(CANAL_VENTA, VENTA_VALIDA);
+            """.formatted(JOIN_COBROS, VENTA_VALIDA);
 
     /**
      * Cada salida (viaje no cancelado) con su ruta, la capacidad de su bus y los pasajes vendidos para ella.
@@ -96,12 +116,12 @@ public class DashboardComercialRepositorio {
             LEFT JOIN (SELECT va.id_viaje, COUNT(*) AS vendidos
                        FROM pasaje pa
                        JOIN venta ve ON ve.id_venta = pa.id_venta
-                       JOIN pago pg ON pg.id_venta = ve.id_venta
+                       %s
                        JOIN viaje_asiento va ON va.id_viaje_asiento = pa.id_viaje_asiento
                        WHERE %s
                        GROUP BY va.id_viaje) vv ON vv.id_viaje = v.id_viaje
             WHERE UPPER(v.estado_viaje) <> 'CANCELADO'
-            """.formatted(VENTA_VALIDA);
+            """.formatted(JOIN_COBROS, VENTA_VALIDA);
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -121,7 +141,10 @@ public class DashboardComercialRepositorio {
                 textoODefecto(rs.getString("servicio"), "Sin servicio"),
                 metodoVisible(rs.getString("metodo")),
                 rs.getTimestamp("salida").toLocalDateTime(),
-                rs.getLong("id_viaje")));
+                rs.getLong("id_viaje"),
+                numeroONulo(rs, "id_empleado"),
+                nombreCompleto(rs.getString("vendedor_nombres"), rs.getString("vendedor_apellidos")),
+                rs.getString("sede")));
     }
 
     /**
@@ -163,6 +186,25 @@ public class DashboardComercialRepositorio {
                 """;
         return jdbc.query(sql, parametrosDeRango(entorno, desde, hasta),
                 (rs, fila) -> incidencia(rs, rs.getString("tipo")));
+    }
+
+    /** Cobros de mostrador rechazados (auditoria_pago con concepto VENTA). Son pagos fallidos del canal agencia. */
+    public List<IncidenciaDto> cobrosRechazadosEnAgencia(String entorno, LocalDate desde, LocalDate hasta) {
+        String sql = """
+                SELECT CAST(ap.fecha_intento AS DATE) AS fecha,
+                       'AGENCIA' AS canal,
+                       ap.monto
+                FROM auditoria_pago ap
+                JOIN venta ve ON ve.id_venta = ap.id_venta
+                WHERE ve.entorno = :entorno
+                  AND ap.concepto = 'VENTA'
+                  AND UPPER(ap.resultado) = 'RECHAZADO'
+                  AND ap.fecha_intento >= :desde
+                  AND ap.fecha_intento < :diaSiguienteAlHasta
+                ORDER BY ap.fecha_intento
+                """;
+        return jdbc.query(sql, parametrosDeRango(entorno, desde, hasta),
+                (rs, fila) -> incidencia(rs, IncidenciaDto.PAGO_FALLIDO));
     }
 
     /** Ocupación por día de toda la red: solo salidas entre desde y ahora (las que ya partieron). */
@@ -262,6 +304,23 @@ public class DashboardComercialRepositorio {
         parametros.put("desde", desde);
         parametros.put("ahora", ahora);
         return parametros;
+    }
+
+    /**
+     * Lee una columna numérica que puede venir vacía (NULL). Se usa getInt + wasNull porque el driver de PostgreSQL
+     * no convierte bien algunas columnas con getObject(..., Integer.class).
+     */
+    private static Integer numeroONulo(ResultSet rs, String columna) throws SQLException {
+        int valor = rs.getInt(columna);
+        return rs.wasNull() ? null : valor;
+    }
+
+    /** "Lucía" + "Ramos" → "Lucía Ramos"; null si la venta no tiene vendedor (ventas web). */
+    private static String nombreCompleto(String nombres, String apellidos) {
+        if (nombres == null && apellidos == null) {
+            return null;
+        }
+        return ((nombres == null ? "" : nombres) + " " + (apellidos == null ? "" : apellidos)).trim();
     }
 
     private static String textoODefecto(String texto, String porDefecto) {

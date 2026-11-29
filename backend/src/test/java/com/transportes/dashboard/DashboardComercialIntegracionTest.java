@@ -43,8 +43,9 @@ import tools.jackson.databind.ObjectMapper;
  *   Ruta 1: Lima → Cusco      · bus 1 (4 asientos)  · viaje 4 salió el 01/10, viaje 5 sale el 13/10, viaje 9 el 20/10
  *   Ruta 2: Cusco → Arequipa  · bus 2 (10 asientos) · viaje 8 salió el 10/10 sin ventas, viaje 6 sale el 14/10
  *
- * Ventas PRODUCTION válidas: 3 pasajes (dos del viaje 4 y uno del viaje 5). No cuentan: una de prueba (SANDBOX),
- * una sin pagar y una reembolsada.
+ * Ventas PRODUCTION válidas: 3 pasajes web (dos del viaje 4 y uno del viaje 5) y 1 pasaje vendido en el mostrador
+ * de Lima (viaje 6), cobrado en efectivo por un empleado. No cuentan: una de prueba (SANDBOX), una sin pagar y una
+ * reembolsada.
  */
 @ActiveProfiles("test")
 @Import(RelojPruebaConfiguracion.class)
@@ -69,7 +70,7 @@ class DashboardComercialIntegracionTest {
     @BeforeEach
     void preparar() {
         reloj.fijar(LocalDateTime.of(2026, 10, 12, 10, 0));
-        for (String tabla : List.of("postergacion", "pasaje", "pago", "operacion_pago", "venta", "viaje_asiento",
+        for (String tabla : List.of("auditoria_pago", "postergacion", "pasaje", "pago", "operacion_pago", "venta", "viaje_asiento",
                 "pasajero", "metodo_pago", "viaje", "bus", "programacion_viaje", "ruta", "agencia", "tipo_bus", "ubicacion",
                 "empleado", "usuario")) {
             jdbc.update("DELETE FROM " + tabla);
@@ -92,8 +93,9 @@ class DashboardComercialIntegracionTest {
         }
         insertarAsiento(5, 5);
         insertarAsiento(6, 5);
+        insertarAsiento(7, 6);
         jdbc.update("INSERT INTO pasajero(tipo_documento,numero_documento,nombres,apellidos) VALUES('DNI','11111111','ANA','LOPEZ')");
-        jdbc.update("INSERT INTO metodo_pago(nombre_metodo) VALUES('Culqi - Yape')");
+        jdbc.update("INSERT INTO metodo_pago(nombre_metodo) VALUES('Culqi - Yape'),('Efectivo')");
         idUsuario = crearUsuario("cliente");
 
         int conCambio = insertarVenta("2026-10-10T08:00", "PRODUCTION", "PAGADA", "APROBADO", 1, "40.00");
@@ -107,6 +109,8 @@ class DashboardComercialIntegracionTest {
 
         // Un cambio de fecha hecho por un empleado (agencia), con 15 soles de diferencia.
         int empleado = crearEmpleado("AGENCIA");
+        // Una venta en mostrador: un intento rechazado y luego el cobro en efectivo aprobado (sin fila en pago).
+        insertarVentaAgencia("2026-10-11T15:00", 7, "45.00", empleado);
         int pasaje = jdbc.queryForObject("SELECT id_pasaje FROM pasaje WHERE id_venta = ?", Integer.class, conCambio);
         jdbc.update("INSERT INTO postergacion(id_pasaje,id_venta,id_viaje_anterior,id_viaje_nuevo,"
                 + "id_viaje_asiento_anterior,id_viaje_asiento_nuevo,importe_adicional,fecha_postergacion,id_empleado) "
@@ -120,7 +124,7 @@ class DashboardComercialIntegracionTest {
         assertEquals("PRODUCTION", datos.entorno());
         assertEquals(LocalDate.of(2026, 10, 12), datos.hoy());
         assertEquals(LocalDate.of(2026, 4, 16), datos.desde());
-        assertEquals(3, datos.pasajes().size());
+        assertEquals(4, datos.pasajes().size());
 
         PasajeComercialDto primero = datos.pasajes().get(0);
         assertEquals("WEB", primero.canal());
@@ -132,8 +136,24 @@ class DashboardComercialIntegracionTest {
         assertEquals("Yape", primero.metodoPago());
         assertEquals(LocalDateTime.of(2026, 10, 1, 8, 0), primero.salida());
         assertEquals(4L, primero.idViaje());
+        assertEquals(null, primero.idEmpleado());
+        assertEquals(null, primero.vendedor());
 
         assertEquals(1, servicio.obtener("sandbox").pasajes().size());
+    }
+
+    @Test
+    void reconoceLaVentaEnMostradorPorSuCobroAprobado() {
+        List<PasajeComercialDto> agencia = servicio.obtener(null).pasajes().stream()
+                .filter(pasaje -> pasaje.canal().equals("AGENCIA")).toList();
+
+        assertEquals(1, agencia.size());
+        PasajeComercialDto pasaje = agencia.get(0);
+        assertEquals(0, new BigDecimal("45.00").compareTo(pasaje.precio()));
+        assertEquals("Efectivo", pasaje.metodoPago());
+        assertEquals("Prueba Comercial", pasaje.vendedor());
+        assertEquals("Lima", pasaje.sede());
+        assertEquals("Cusco", pasaje.origen());
     }
 
     @Test
@@ -143,7 +163,8 @@ class DashboardComercialIntegracionTest {
         assertEquals(List.of(
                 new IncidenciaDto(IncidenciaDto.PAGO_FALLIDO, "WEB", LocalDate.of(2026, 10, 9), new BigDecimal("50.00")),
                 new IncidenciaDto(IncidenciaDto.POSTERGACION, "AGENCIA", LocalDate.of(2026, 10, 11), new BigDecimal("15.00")),
-                new IncidenciaDto(IncidenciaDto.REEMBOLSO, "WEB", LocalDate.of(2026, 10, 11), new BigDecimal("50.00"))),
+                new IncidenciaDto(IncidenciaDto.REEMBOLSO, "WEB", LocalDate.of(2026, 10, 11), new BigDecimal("50.00")),
+                new IncidenciaDto(IncidenciaDto.PAGO_FALLIDO, "AGENCIA", LocalDate.of(2026, 10, 11), new BigDecimal("45.00"))),
                 incidencias);
     }
 
@@ -164,11 +185,11 @@ class DashboardComercialIntegracionTest {
     void avisaLasProximasSalidasConBajaVenta() {
         DatosComercialDto datos = servicio.obtener(null);
 
-        // Viaje 5: 1 de 4 (25 %). Viaje 6: 0 de 10. El viaje 9 sale después de las próximas 72 horas.
+        // Viaje 5: 1 de 4 (25 %). Viaje 6: 1 de 10 (vendido en mostrador). El viaje 9 sale después de las 72 horas.
         assertEquals(2, datos.totalSalidasEnRiesgo());
         assertEquals(List.of(
                 new SalidaRiesgoDto("Lima", "Cusco", LocalDateTime.of(2026, 10, 13, 8, 0), 4, 1),
-                new SalidaRiesgoDto("Cusco", "Arequipa", LocalDateTime.of(2026, 10, 14, 8, 0), 10, 0)),
+                new SalidaRiesgoDto("Cusco", "Arequipa", LocalDateTime.of(2026, 10, 14, 8, 0), 10, 1)),
                 datos.salidasEnRiesgo());
     }
 
@@ -215,6 +236,23 @@ class DashboardComercialIntegracionTest {
         jdbc.update("INSERT INTO pasaje(id_venta,id_pasajero,id_viaje_asiento,precio) VALUES(?,?,?,?)",
                 venta, pasajero, idViajeAsiento, new BigDecimal(precio));
         return venta;
+    }
+
+    /** Venta en mostrador: venta y pasaje, un cobro rechazado y otro aprobado en auditoria_pago (no usa la tabla pago). */
+    void insertarVentaAgencia(String fechaHora, int idViajeAsiento, String precio, int empleado) {
+        jdbc.update("INSERT INTO venta(fecha_venta,monto_total,estado_venta,entorno) VALUES(?,?,'PAGADA','PRODUCTION')",
+                LocalDateTime.parse(fechaHora), new BigDecimal(precio));
+        int venta = jdbc.queryForObject("SELECT MAX(id_venta) FROM venta", Integer.class);
+        int pasajero = jdbc.queryForObject("SELECT MIN(id_pasajero) FROM pasajero", Integer.class);
+        int efectivo = jdbc.queryForObject("SELECT id_metodo_pago FROM metodo_pago WHERE nombre_metodo = 'Efectivo'",
+                Integer.class);
+        jdbc.update("INSERT INTO pasaje(id_venta,id_pasajero,id_viaje_asiento,precio) VALUES(?,?,?,?)",
+                venta, pasajero, idViajeAsiento, new BigDecimal(precio));
+        for (String resultado : List.of("RECHAZADO", "APROBADO")) {
+            jdbc.update("INSERT INTO auditoria_pago(id_venta,concepto,id_metodo_pago,monto,resultado,clave_idempotencia,"
+                    + "id_empleado,fecha_intento) VALUES(?,'VENTA',?,?,?,?,?,?)", venta, efectivo, new BigDecimal(precio),
+                    resultado, "AG-" + resultado, empleado, LocalDateTime.parse(fechaHora));
+        }
     }
 
     void insertarOperacion(String referencia, String estado, Integer idVenta, String fechaHora) {
