@@ -1,5 +1,6 @@
 import type { EstadoPasaje, ViajeHistorial } from '@/types/cliente'
 import { formatearFechaLarga, nombrePropio } from '@/utils/formato'
+import { AZUL, cargarLogo, GRIS, VERDE, VERDE_OSCURO } from '@/features/pasajes/pdfCambio/estiloPdf'
 
 export const ETIQUETA_ESTADO: Record<EstadoPasaje, string> = {
   CONFIRMADA: 'Confirmada',
@@ -48,7 +49,7 @@ export function contenidoDocumento(viaje: ViajeHistorial) {
   const llegada = textoLlegada(viaje)
   return {
     titulo: tituloDocumento(viaje),
-    ruta: `${viaje.origen} > ${viaje.destino}`,
+    ruta: `${viaje.origen} - ${viaje.destino}`,
     datos: [
       ['Compra', viaje.codigoCompra],
       ...(viaje.comprobante ? [['Comprobante', viaje.comprobante]] : []),
@@ -68,59 +69,90 @@ export function contenidoDocumento(viaje: ViajeHistorial) {
   }
 }
 
+// Mismo encabezado, colores y tarjeta del pasajero que la constancia de cambio de viaje (pdfCambioViaje.ts).
 export async function descargarPdfBoleto(viaje: ViajeHistorial) {
   const doc = contenidoDocumento(viaje)
   const { jsPDF } = await import('jspdf')
+  const logo = await cargarLogo()
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
-  const azul: [number, number, number] = [10, 75, 91]
-  const gris: [number, number, number] = [83, 102, 112]
 
-  pdf.setFillColor(...azul)
-  pdf.rect(0, 0, 210, 32, 'F')
-  pdf.setTextColor(255, 255, 255)
-  pdf.setFont('helvetica', 'bold')
-  pdf.setFontSize(18)
-  pdf.text('RutaLibre', 18, 19)
-  pdf.setFontSize(9)
-  pdf.text(doc.titulo, 192, 18, { align: 'right' })
-
-  pdf.setTextColor(...azul)
-  pdf.setFontSize(20)
-  pdf.text(doc.ruta, 18, 50)
-
-  let y = 61
-  pdf.setFontSize(10.5)
-  for (const [etiqueta, valor] of doc.datos) {
-    pdf.setFont('helvetica', 'normal')
-    pdf.setTextColor(...gris)
-    pdf.text(etiqueta, 18, y)
-    pdf.setFont('helvetica', 'bold')
-    pdf.setTextColor(...azul)
-    pdf.text(String(valor), 62, y)
-    y += 8
+  const partir = (texto: string, ancho: number, tamano: number, negrita: boolean): string[] => {
+    pdf.setFont('helvetica', negrita ? 'bold' : 'normal')
+    pdf.setFontSize(tamano)
+    return pdf.splitTextToSize(texto, ancho) as string[]
   }
 
-  y += 4
-  pdf.setDrawColor(205, 219, 224)
-  pdf.line(18, y, 192, y)
-  y += 11
-  pdf.setFillColor(244, 248, 248)
-  pdf.roundedRect(18, y - 7, 174, 26, 2, 2, 'F')
-  pdf.setFontSize(9)
-  pdf.setFont('helvetica', 'normal')
-  pdf.setTextColor(...gris)
-  pdf.text(doc.boleto.etiqueta, 23, y)
-  pdf.text(doc.boleto.documento, 23, y + 15)
-  pdf.setFontSize(11)
+  // Encabezado
+  pdf.setFillColor(...AZUL)
+  pdf.rect(0, 0, 210, 34, 'F')
+  pdf.setFillColor(...VERDE)
+  pdf.rect(0, 34, 210, 1.2, 'F')
+  if (logo) pdf.addImage(logo, 'PNG', 18, 9.5, 24.6, 15.6)
+  pdf.setTextColor(255, 255, 255)
   pdf.setFont('helvetica', 'bold')
-  pdf.setTextColor(...azul)
-  pdf.text(doc.boleto.pasajero, 23, y + 8)
-  pdf.text(doc.boleto.asiento, 125, y + 8)
-  pdf.text(doc.boleto.precio, 187, y + 8, { align: 'right' })
+  pdf.setFontSize(17)
+  pdf.text('RutaLibre', logo ? 47 : 18, 19.5)
+  pdf.setFontSize(8.5)
+  pdf.text(doc.titulo, 192, 15, { align: 'right' })
+  pdf.setFontSize(13)
+  pdf.text(`Boleto ${viaje.numeroBoleto}`, 192, 23, { align: 'right' })
 
+  // Viaje
+  const ruta = partir(doc.ruta, 174, 18, true)
+  pdf.setTextColor(...VERDE_OSCURO)
+  ruta.forEach((linea, i) => pdf.text(linea, 18, 52 + i * 8))
+  let y = 52 + (ruta.length - 1) * 8 + 10
+
+  for (const [etiqueta, valor] of doc.datos) {
+    const lineas = partir(valor, 130, 10.5, true)
+    pdf.setFont('helvetica', 'normal')
+    pdf.setFontSize(10.5)
+    pdf.setTextColor(...GRIS)
+    pdf.text(etiqueta, 18, y)
+    pdf.setFont('helvetica', 'bold')
+    pdf.setTextColor(...AZUL)
+    lineas.forEach((linea, i) => pdf.text(linea, 62, y + i * 5))
+    y += Math.max(8, lineas.length * 5 + 3)
+  }
+  y += 5
+
+  // Pasajero y asiento
+  const nombre = partir(doc.boleto.pasajero, 120, 10, true)
+  const altoPasajero = 14.5 + nombre.length * 5 + 3
+  pdf.setFillColor(230, 244, 236)
+  pdf.setDrawColor(...VERDE_OSCURO)
+  pdf.setLineWidth(0.4)
+  pdf.roundedRect(18, y, 174, altoPasajero, 2.5, 2.5, 'FD')
+  pdf.setFont('helvetica', 'bold')
+  pdf.setFontSize(8.5)
+  pdf.setTextColor(...VERDE_OSCURO)
+  pdf.text(`BOLETO ${viaje.numeroBoleto}`, 23, y + 7)
+  pdf.text(doc.boleto.asiento, 187, y + 7, { align: 'right' })
+  pdf.setFontSize(10)
+  pdf.setTextColor(...AZUL)
+  nombre.forEach((linea, i) => pdf.text(linea, 23, y + 14.5 + i * 5))
   pdf.setFont('helvetica', 'normal')
-  pdf.setFontSize(8)
-  pdf.setTextColor(...gris)
-  pdf.text(doc.nota, 105, 285, { align: 'center', maxWidth: 170 })
+  pdf.setFontSize(8.5)
+  pdf.setTextColor(...GRIS)
+  pdf.text(doc.boleto.documento, 23, y + 14.5 + nombre.length * 5)
+  y += altoPasajero + 9
+
+  // Precio
+  pdf.setDrawColor(205, 219, 224)
+  pdf.setLineWidth(0.2)
+  pdf.line(18, y, 192, y)
+  y += 9
+  pdf.setFont('helvetica', 'bold')
+  pdf.setFontSize(11.5)
+  pdf.setTextColor(...AZUL)
+  pdf.text('Precio', 18, y)
+  pdf.setFontSize(13)
+  pdf.text(doc.boleto.precio, 192, y, { align: 'right' })
+
+  // Nota al pie
+  const pie = partir(doc.nota, 170, 8, false)
+  pdf.setTextColor(...GRIS)
+  pie.forEach((linea, i) => pdf.text(linea, 105, 285 - (pie.length - 1 - i) * 4, { align: 'center' }))
+
   pdf.save(nombreArchivoPdf(viaje))
 }
