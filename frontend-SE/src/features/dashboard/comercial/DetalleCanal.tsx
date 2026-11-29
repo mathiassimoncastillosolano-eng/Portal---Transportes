@@ -5,7 +5,7 @@ import type { Canal, Segmento, Totales, VentaDetalle } from './modelo'
 import { participacion, variacion } from './modelo'
 import {
   anticipacion as calcularAnticipacion, cambiosConDiferencia, comprasPorHorario, contarCompras, detallePorRuta, diasSemana,
-  franjasHorarias, incidenciasDelPeriodo, metodosPago, pasajesDelPeriodo, resumenIncidencias,
+  franjasHorarias, incidenciasDelPeriodo, metodosPago, pasajesDelPeriodo, resumenIncidencias, sedeDe, vendedores as rankingVendedores,
 } from './calculos'
 import { AvisoSinVentasAgencia, EtiquetaDatos } from './Avisos'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
@@ -338,10 +338,11 @@ export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pesta
   // Pasajes del canal en el período; los filtros de servicio y ciudad se aplican sobre ellos.
   const delCanal = pasajesDelPeriodo(datos, periodo, canal)
   const servicios = [...new Set(delCanal.map((pasaje) => pasaje.servicio))].sort((a, b) => a.localeCompare(b, 'es'))
-  const ciudadesFiltro = [...new Set(delCanal.map((pasaje) => pasaje.origen))].sort((a, b) => a.localeCompare(b, 'es'))
+  // Web: ciudad de origen del viaje. Agencia: ciudad de la agencia donde se vendió.
+  const ciudadesFiltro = [...new Set(delCanal.map(sedeDe))].sort((a, b) => a.localeCompare(b, 'es'))
   const filtrados = delCanal.filter((pasaje) =>
     (servicio === 'todos' || pasaje.servicio === servicio) &&
-    (ciudadSalida === 'todas' || pasaje.origen === ciudadSalida),
+    (ciudadSalida === 'todas' || sedeDe(pasaje) === ciudadSalida),
   )
   const filtradas = detallePorRuta(filtrados)
   const pasajes = filtrados.length
@@ -361,6 +362,7 @@ export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pesta
   const incidencias = resumenIncidencias(incidenciasDelCanal)
   const cambios = cambiosConDiferencia(incidenciasDelCanal)
   const intentosWeb = filtrado.compras + incidencias.pagosFallidos
+  const vendedores = esWeb ? [] : rankingVendedores(filtrados)
   const nombreCanal = esWeb ? 'Web' : 'Agencia'
   const nombreOtro = esWeb ? 'Agencia' : 'Web'
   const color = esWeb ? 'var(--canal-web)' : 'var(--canal-agencia)'
@@ -389,7 +391,7 @@ export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pesta
             <p className="mt-2 text-sm text-text-500">{esWeb ? 'Cómo y cuándo compran los clientes en el portal.' : 'Ventas por sede y vendedor, medios de pago y cambios en mostrador.'}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <EtiquetaDatos modoEjemplo={modoEjemplo} entorno={datos.entorno} />
+            <EtiquetaDatos modoEjemplo={modoEjemplo} />
             <label className="flex items-center gap-2 rounded-xl border border-border bg-surface-card px-3 py-2 text-sm shadow-sm">
               <CalendarDays size={16} className="text-text-500" aria-hidden="true" />Período
               <select value={periodo} onChange={(evento) => onPeriodoChange(Number(evento.target.value) as 7 | 30 | 90)} className="bg-transparent font-semibold outline-none" aria-label="Período">
@@ -400,7 +402,7 @@ export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pesta
         </div>
 
         <section aria-label="Filtros del canal" className="grid gap-4 rounded-2xl border border-border bg-surface-card p-5 shadow-sm sm:grid-cols-2 sm:p-6">
-          <label className="space-y-2 text-sm font-semibold text-text-700">{esWeb ? 'Ciudad de origen' : 'Sede (ciudad de salida)'}
+          <label className="space-y-2 text-sm font-semibold text-text-700">{esWeb ? 'Ciudad de origen' : 'Sede'}
             <select value={ciudadSalida} onChange={(evento) => setCiudadSalida(evento.target.value)} className="block w-full rounded-xl border border-border bg-surface-card px-3 py-2.5 font-normal text-text-900 outline-none focus:border-accent-500">
               <option value="todas">{esWeb ? 'Todos los orígenes' : 'Todas las sedes'}</option>
               {ciudadesFiltro.map((ciudad) => <option key={ciudad} value={ciudad}>{ciudad}</option>)}
@@ -442,8 +444,22 @@ export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pesta
               <Tarjeta className="flex flex-col" titulo="Ventas por sede" detalle="Las 5 sedes que más venden, de mayor a menor">
                 <VentasPorSede filas={sedes} />
               </Tarjeta>
-              <Tarjeta titulo="Ranking de vendedores" detalle="Pasajes e ingresos por empleado">
-                <p className="mt-5 rounded-xl bg-surface-sunken p-4 text-sm text-text-500">Disponible cuando cada venta de mostrador guarde el empleado que la hizo.</p>
+              <Tarjeta titulo="Ranking de vendedores" detalle="Pasajes e ingresos por empleado que cobró en mostrador">
+                {vendedores.length === 0 ? <p className="mt-5 rounded-xl bg-surface-sunken p-4 text-sm text-text-500">No hay ventas de mostrador con estos filtros.</p> : (
+                <div className="mt-5 overflow-x-auto rounded-xl border border-border">
+                  <table className="w-full min-w-[440px] text-sm">
+                    <thead className="bg-surface-sunken text-xs uppercase text-text-500"><tr><th scope="col" className="px-3 py-3 text-left">Vendedor</th><th scope="col" className="px-3 py-3 text-left">Sede</th><th scope="col" className="px-3 py-3 text-right">Pasajes</th><th scope="col" className="px-3 py-3 text-right">Ingresos</th><th scope="col" className="px-3 py-3 text-right">Ticket</th></tr></thead>
+                    <tbody>{vendedores.map((vendedor, indice) => (
+                      <tr key={vendedor.idEmpleado} className="border-t border-border">
+                        <th scope="row" className="px-3 py-3 text-left font-medium"><span className="mr-2 text-text-400">{indice + 1}.</span>{vendedor.nombre}<span className="block pl-5 text-xs font-normal text-text-500">ID {vendedor.idEmpleado}</span></th>
+                        <td className="px-3 py-3 text-text-700">{vendedor.sede}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{numero.format(vendedor.pasajes)}</td>
+                        <td className="px-3 py-3 text-right font-semibold tabular-nums">{moneda.format(vendedor.ingresos)}</td>
+                        <td className="px-3 py-3 text-right tabular-nums text-text-700">{precio.format(vendedor.ingresos / vendedor.pasajes)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>)}
               </Tarjeta>
             </div>
           )}

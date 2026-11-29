@@ -18,12 +18,19 @@ const servicios = [
 const metodos: Record<CanalApi, string[]> = { WEB: ['Tarjeta', 'Tarjeta', 'Yape'], AGENCIA: ['Efectivo', 'Efectivo', 'Tarjeta', 'Yape'] }
 /** Días de anticipación típicos: la web compra antes; la agencia, cerca de la salida. */
 const anticipacion: Record<CanalApi, number[]> = { WEB: [0, 1, 3, 5, 9, 12], AGENCIA: [0, 0, 0, 1, 2, 4] }
+const vendedoresEjemplo = [
+  { idEmpleado: 104, nombre: 'Lucía Ramos', sede: 'Trujillo' },
+  { idEmpleado: 117, nombre: 'Jorge Paredes', sede: 'Lima' },
+  { idEmpleado: 109, nombre: 'Rosa Medina', sede: 'Chiclayo' },
+  { idEmpleado: 126, nombre: 'Ana Quispe', sede: 'Piura' },
+]
 
 function pasajesDelDia(fecha: string, indiceDia: number, canal: CanalApi, cantidad: number, idInicial: number): PasajeComercial[] {
   return Array.from({ length: cantidad }, (_, i) => {
     const semilla = indiceDia * 31 + i * 7 + (canal === 'WEB' ? 0 : 3)
     const [origen, destino] = rutas[(semilla * 3) % rutas.length]
     const servicio = servicios[semilla % servicios.length]
+    const vendedor = canal === 'AGENCIA' ? vendedoresEjemplo[semilla % vendedoresEjemplo.length] : null
     const hora = String(canal === 'WEB' ? (semilla * 5) % 24 : 7 + (semilla % 12)).padStart(2, '0')
     return {
       idVenta: idInicial + Math.floor(i / 2),
@@ -36,6 +43,9 @@ function pasajesDelDia(fecha: string, indiceDia: number, canal: CanalApi, cantid
       metodoPago: metodos[canal][semilla % metodos[canal].length],
       salida: `${sumarDias(fecha, anticipacion[canal][semilla % 6])}T21:00:00`,
       idViaje: indiceDia * 100 + (semilla % 10),
+      idEmpleado: vendedor?.idEmpleado ?? null,
+      vendedor: vendedor?.nombre ?? null,
+      sede: vendedor?.sede ?? null,
     }
   })
 }

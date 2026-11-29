@@ -1,6 +1,6 @@
 import type { CanalApi, DatosComercial, IncidenciaComercial, OcupacionDia, PasajeComercial } from '@/types/dashboardComercial'
 import type {
-  Canal, CambiosConDiferencia, DatosOperacion, FilaRanking, IncidenciasCanal, RutaOcupacion, Segmento, VentaDetalle, VentasDia,
+  Canal, CambiosConDiferencia, DatosOperacion, FilaRanking, IncidenciasCanal, RutaOcupacion, Segmento, VentaDetalle, Vendedor, VentasDia,
 } from './modelo'
 
 /**
@@ -96,6 +96,27 @@ export function agruparPasajes(pasajes: PasajeComercial[], clave: (pasaje: Pasaj
   return [...grupos.values()].sort((a, b) => b.ingresos - a.ingresos)
 }
 
+/**
+ * Sede de un pasaje: en agencia, la ciudad de la agencia del empleado que vendió; en la web (o si el empleado no
+ * tiene agencia), la ciudad de origen del viaje.
+ */
+export const sedeDe = (pasaje: PasajeComercial) => pasaje.sede ?? pasaje.origen
+
+/** Ranking de vendedores de agencia: pasajes e ingresos por empleado, de mayor a menor ingreso. */
+export function vendedores(pasajes: PasajeComercial[]): Vendedor[] {
+  const grupos = new Map<number, Vendedor>()
+  for (const pasaje of pasajes) {
+    if (pasaje.idEmpleado === null) continue
+    const grupo = grupos.get(pasaje.idEmpleado) ?? {
+      idEmpleado: pasaje.idEmpleado, nombre: pasaje.vendedor ?? `Empleado ${pasaje.idEmpleado}`, sede: sedeDe(pasaje), pasajes: 0, ingresos: 0,
+    }
+    grupo.pasajes += 1
+    grupo.ingresos += pasaje.precio
+    grupos.set(pasaje.idEmpleado, grupo)
+  }
+  return [...grupos.values()].sort((a, b) => b.ingresos - a.ingresos)
+}
+
 export const nombreRuta = (pasaje: { origen: string; destino: string }) => `${pasaje.origen} → ${pasaje.destino}`
 
 /** Filas por ruta y servicio, con cuántas salidas distintas tuvieron ventas. */
@@ -104,7 +125,7 @@ export function detallePorRuta(pasajes: PasajeComercial[]): VentaDetalle[] {
   for (const pasaje of pasajes) {
     const clave = `${nombreRuta(pasaje)}|${pasaje.servicio}`
     const grupo = grupos.get(clave) ?? {
-      ruta: nombreRuta(pasaje), ciudadSalida: pasaje.origen, servicio: pasaje.servicio, pasajes: 0, ingresos: 0, viajes: 0, salidas: new Set<number>(),
+      ruta: nombreRuta(pasaje), ciudadSalida: sedeDe(pasaje), servicio: pasaje.servicio, pasajes: 0, ingresos: 0, viajes: 0, salidas: new Set<number>(),
     }
     grupo.pasajes += 1
     grupo.ingresos += pasaje.precio

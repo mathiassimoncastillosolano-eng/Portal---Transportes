@@ -287,7 +287,7 @@ export function DashboardComercial({ datos: datosApi, modoEjemplo = false, integ
               <p className="mt-2 text-sm text-text-500">Ingresos por servicio y ruta, y ocupación de las salidas de ambos canales.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <EtiquetaDatos modoEjemplo={modoEjemplo} entorno={datosApi.entorno} />
+              <EtiquetaDatos modoEjemplo={modoEjemplo} />
               <SelectorPeriodo periodo={periodo} onChange={setPeriodo} />
             </div>
           </div>
@@ -309,7 +309,7 @@ export function DashboardComercial({ datos: datosApi, modoEjemplo = false, integ
             <p className="mt-2 text-sm text-text-500">Del {fechaVisible(inicio)} al {fechaVisible(fechaCorte)} · comparación con los {periodo} días anteriores.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <EtiquetaDatos modoEjemplo={modoEjemplo} entorno={datosApi.entorno} />
+            <EtiquetaDatos modoEjemplo={modoEjemplo} />
             <SelectorPeriodo periodo={periodo} onChange={setPeriodo} />
           </div>
         </div>
