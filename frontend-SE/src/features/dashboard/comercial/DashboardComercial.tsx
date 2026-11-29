@@ -1,13 +1,14 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Armchair, Building2, CalendarDays, Globe2, Map as MapIcon, Minus, Receipt, Ticket, Wallet } from 'lucide-react'
+import type { DatosComercial } from '@/types/dashboardComercial'
 import type { Canal, Totales, VentasDia } from './modelo'
 import { participacion, resumir, variacion } from './modelo'
-import { datosOperacionEjemplo, ocupacionTotal } from './datosOperacionEjemplo'
-import { serviciosGlobalesEjemplo } from './datosDetalleEjemplo'
+import { datosOperacion, pasajesDelPeriodo, porcentajeOcupacion, ventasPorDia } from './calculos'
 import { IncidenciasResumen, PanoramaRutas, SalidasImpulso } from './OperacionDashboard'
 import { DetalleCanal } from './DetalleCanal'
 import { TemaComercial } from './TemaComercial'
+import { AvisoSinVentasAgencia, EtiquetaDatos } from './Avisos'
 import { useEstadoComercial, type Periodo, type SeccionComercial } from './estadoComercial'
 import './comparacion-canales.css'
 
@@ -15,8 +16,8 @@ type MetricaCanal = 'pasajes' | 'ingresos'
 type Vista = Canal | 'rutas' | null
 
 interface Props {
-  dias: VentasDia[]
-  fechaCorte: string
+  /** Hechos que envía el backend (o los de ejemplo en la vista suelta). */
+  datos: DatosComercial
   modoEjemplo?: boolean
   integrado?: boolean
   /** Con menú lateral: qué pantalla mostrar. Sin esto (vista suelta) se navega con botones internos. */
@@ -218,7 +219,7 @@ function SelectorPeriodo({ periodo, onChange }: { periodo: Periodo; onChange: (p
   )
 }
 
-export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, integrado = false, seccion, onNavegar }: Props) {
+export function DashboardComercial({ datos: datosApi, modoEjemplo = false, integrado = false, seccion, onNavegar }: Props) {
   const periodo = useEstadoComercial((s) => s.periodo)
   const setPeriodo = useEstadoComercial((s) => s.setPeriodo)
   const canalElegido = useEstadoComercial((s) => s.canal)
@@ -234,16 +235,19 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
     else setVistaLocal(canal)
   }
 
-  const datos = useMemo(() => [...dias].sort((a, b) => a.fecha.localeCompare(b.fecha)), [dias])
+  const fechaCorte = datosApi.hoy
+  // Un registro por día con las ventas de cada canal (los días sin ventas quedan en cero).
+  const datos = useMemo(() => ventasPorDia(datosApi), [datosApi])
   const actual = datos.slice(-periodo)
   const anterior = datos.slice(-periodo * 2, -periodo)
   const hoy = resumir(actual)
   const antes = resumir(anterior)
-  const operacion = datosOperacionEjemplo(periodo, hoy.total, hoy.agencia, serviciosGlobalesEjemplo(hoy.web, hoy.agencia))
-  const ocupacion = ocupacionTotal(operacion)
+  const operacion = useMemo(() => datosOperacion(datosApi, periodo), [datosApi, periodo])
+  const ocupacion = { ...operacion.ocupacion, porcentaje: porcentajeOcupacion(operacion.ocupacion) }
   const suavizado = periodo > 7
   const serie = serieTendencia(datos, periodo, metrica, suavizado)
-  const ocupacionAnterior = hoy.total.pasajes === 0 ? null : Math.min(100, ocupacion.porcentaje * (antes.total.pasajes / hoy.total.pasajes))
+  const ocupacionAnterior = operacion.ocupacionAnterior.capacidad === 0 ? null : porcentajeOcupacion(operacion.ocupacionAnterior)
+  const sinVentasAgencia = !modoEjemplo && datosApi.pasajes.every((pasaje) => pasaje.canal !== 'AGENCIA')
   const lider = hoy.web[metrica] >= hoy.agencia[metrica] ? 'Web' : 'Agencia'
   const participacionLider = participacion(Math.max(hoy.web[metrica], hoy.agencia[metrica]), hoy.total[metrica])
   const diferenciaCanales = Math.abs(hoy.web[metrica] - hoy.agencia[metrica])
@@ -256,6 +260,8 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
       <DetalleCanal
         key={vista}
         canal={vista}
+        datos={datosApi}
+        modoEjemplo={modoEjemplo}
         onClose={conMenu ? undefined : () => setVistaLocal(null)}
         pestanas={conMenu ? <PestanasCanal canal={vista} onCambiar={setCanal} /> : undefined}
         periodo={periodo}
@@ -281,11 +287,11 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
               <p className="mt-2 text-sm text-text-500">Ingresos por servicio y ruta, y ocupación de las salidas de ambos canales.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              {modoEjemplo && <span className="rounded-full bg-warning-50 px-3 py-1.5 text-xs font-bold text-warning-text">Datos de ejemplo</span>}
+              <EtiquetaDatos modoEjemplo={modoEjemplo} entorno={datosApi.entorno} />
               <SelectorPeriodo periodo={periodo} onChange={setPeriodo} />
             </div>
           </div>
-          <PanoramaRutas datos={operacion} periodo={periodo} web={hoy.web} agencia={hoy.agencia} />
+          <PanoramaRutas datos={operacion} periodo={periodo} pasajes={pasajesDelPeriodo(datosApi, periodo)} />
         </Contenedor>
       </div>
     )
@@ -303,7 +309,7 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
             <p className="mt-2 text-sm text-text-500">Del {fechaVisible(inicio)} al {fechaVisible(fechaCorte)} · comparación con los {periodo} días anteriores.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {modoEjemplo && <span className="rounded-full bg-warning-50 px-3 py-1.5 text-xs font-bold text-warning-text">Datos de ejemplo</span>}
+            <EtiquetaDatos modoEjemplo={modoEjemplo} entorno={datosApi.entorno} />
             <SelectorPeriodo periodo={periodo} onChange={setPeriodo} />
           </div>
         </div>
@@ -332,6 +338,7 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
             <CanalCard nombre="Web" icono={<Globe2 size={20} />} color="var(--canal-web)" valor={hoy.web} total={hoy.total} anterior={antes.web} totalAnterior={antes.total} metrica={metrica} onVerDetalles={() => verCanal('web')} />
             <CanalCard nombre="Agencia" icono={<Building2 size={20} />} color="var(--canal-agencia)" valor={hoy.agencia} total={hoy.total} anterior={antes.agencia} totalAnterior={antes.total} metrica={metrica} onVerDetalles={() => verCanal('agencia')} />
           </div>
+          {sinVentasAgencia && <div className="mt-4"><AvisoSinVentasAgencia /></div>}
         </section>
 
         <section aria-labelledby="tendencia-titulo" className="rounded-2xl border border-border bg-surface-card p-5 shadow-sm sm:p-6">
@@ -372,7 +379,7 @@ export function DashboardComercial({ dias, fechaCorte, modoEjemplo = false, inte
           <ArrowRight size={20} className="ml-auto shrink-0 text-text-500" aria-hidden="true" />
         </button>}
 
-        <p className="text-xs text-text-500">{modoEjemplo ? 'Esta vista usa cifras simuladas para revisar el diseño. No representa ventas registradas en la base de datos.' : 'Los resultados se calculan con ventas confirmadas de ambos canales.'}</p>
+        <p className="text-xs text-text-500">{modoEjemplo ? 'Esta vista usa cifras simuladas para revisar el diseño. No representa ventas registradas en la base de datos.' : 'Los resultados se calculan con ventas pagadas y no reembolsadas. La ocupación compara los pasajes vendidos con los asientos de los buses de las salidas que ya partieron.'}</p>
       </Contenedor>
     </div>
   )

@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Building2, CalendarClock, CalendarDays, CreditCard, Banknote, Smartphone, CalendarCheck, Clock, MapPin, Zap, Globe2, Minus, Repeat, RotateCcw, Star, Wallet } from 'lucide-react'
-import type { Canal, Totales } from './modelo'
+import type { DatosComercial } from '@/types/dashboardComercial'
+import type { Canal, Segmento, Totales, VentaDetalle } from './modelo'
 import { participacion, variacion } from './modelo'
-import { ciudadesSalidaEjemplo, datosDetalleEjemplo } from './datosDetalleEjemplo'
 import {
-  anticipacionEjemplo, cambiosConDiferenciaEjemplo, comprasPorHorarioEjemplo, diasSemana, franjasHorarias,
-  incidenciasCanalEjemplo, metodosPagoEjemplo, vendedoresEjemplo, type Segmento,
-} from './datosCanalEjemplo'
+  anticipacion as calcularAnticipacion, cambiosConDiferencia, comprasPorHorario, contarCompras, detallePorRuta, diasSemana,
+  franjasHorarias, incidenciasDelPeriodo, metodosPago, pasajesDelPeriodo, resumenIncidencias,
+} from './calculos'
+import { AvisoSinVentasAgencia, EtiquetaDatos } from './Avisos'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
 import { ConversionPortal } from './OperacionDashboard'
 import { coloresInfografia, coloresRanking } from './paletaRanking'
@@ -14,6 +15,9 @@ import { TemaComercial } from './TemaComercial'
 
 interface Props {
   canal: Canal
+  /** Hechos del backend: de aquí salen los pasajes e incidencias del canal en el período. */
+  datos: DatosComercial
+  modoEjemplo?: boolean
   /** Botón "Volver al resumen" (solo en la vista suelta). */
   onClose?: () => void
   /** Pestañas Web | Agencia cuando se abre desde el menú lateral. */
@@ -163,7 +167,7 @@ function Incidencia({ icono, titulo, valor, base, detalle }: { icono: ReactNode;
   )
 }
 
-function agrupar(filas: ReturnType<typeof datosDetalleEjemplo>, clave: 'ruta' | 'ciudadSalida'): Resumen[] {
+function agrupar(filas: VentaDetalle[], clave: 'ruta' | 'ciudadSalida'): Resumen[] {
   const grupos = new Map<string, Resumen>()
   for (const fila of filas) {
     const grupo = grupos.get(fila[clave]) ?? { nombre: fila[clave], ingresos: 0, pasajes: 0, viajes: 0 }
@@ -326,34 +330,37 @@ function RankingRutas({ filas }: { filas: Resumen[] }) {
   )
 }
 
-export function DetalleCanal({ canal, onClose, pestanas, periodo, onPeriodoChange, totales, anteriores, otroCanal, integrado = false }: Props) {
+export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pestanas, periodo, onPeriodoChange, totales, anteriores, otroCanal, integrado = false }: Props) {
   useEffect(() => { window.scrollTo(0, 0) }, [])
   const [servicio, setServicio] = useState('todos')
   const [ciudadSalida, setCiudadSalida] = useState('todas')
   const esWeb = canal === 'web'
-  const filas = datosDetalleEjemplo(canal, totales)
-  const servicios = [...new Set(filas.map((fila) => fila.servicio))].sort((a, b) => a.localeCompare(b, 'es'))
-  const filtradas = filas.filter((fila) =>
-    (servicio === 'todos' || fila.servicio === servicio) &&
-    (ciudadSalida === 'todas' || fila.ciudadSalida === ciudadSalida),
+  // Pasajes del canal en el período; los filtros de servicio y ciudad se aplican sobre ellos.
+  const delCanal = pasajesDelPeriodo(datos, periodo, canal)
+  const servicios = [...new Set(delCanal.map((pasaje) => pasaje.servicio))].sort((a, b) => a.localeCompare(b, 'es'))
+  const ciudadesFiltro = [...new Set(delCanal.map((pasaje) => pasaje.origen))].sort((a, b) => a.localeCompare(b, 'es'))
+  const filtrados = delCanal.filter((pasaje) =>
+    (servicio === 'todos' || pasaje.servicio === servicio) &&
+    (ciudadSalida === 'todas' || pasaje.origen === ciudadSalida),
   )
-  const pasajes = filtradas.reduce((suma, fila) => suma + fila.pasajes, 0)
-  const ingresos = filtradas.reduce((suma, fila) => suma + fila.ingresos, 0)
-  const proporcion = totales.pasajes === 0 ? 0 : pasajes / totales.pasajes
-  const filtrado: Totales = { pasajes, ingresos, compras: Math.round(totales.compras * proporcion) }
+  const filtradas = detallePorRuta(filtrados)
+  const pasajes = filtrados.length
+  const ingresos = filtrados.reduce((suma, pasaje) => suma + pasaje.precio, 0)
+  const filtrado: Totales = { pasajes, ingresos, compras: contarCompras(filtrados) }
 
   const rutas = agrupar(filtradas, 'ruta')
   const sedes = agrupar(filtradas, 'ciudadSalida')
-  const ciudadesFiltro = ciudadesSalidaEjemplo
   const ticket = pasajes === 0 ? 0 : ingresos / pasajes
   const ticketOtro = otroCanal.pasajes === 0 ? 0 : otroCanal.ingresos / otroCanal.pasajes
   const pasajesPorCompra = totales.compras === 0 ? 0 : totales.pasajes / totales.compras
   const pasajesPorCompraAntes = anteriores.compras === 0 ? 0 : anteriores.pasajes / anteriores.compras
-  const anticipacion = anticipacionEjemplo(canal, filtrado)
-  const metodos = metodosPagoEjemplo(canal, filtrado)
-  const incidencias = incidenciasCanalEjemplo(canal, filtrado)
-  const vendedores = esWeb ? [] : vendedoresEjemplo(filtrado, ciudadSalida === 'todas' ? undefined : ciudadSalida)
-  const cambios = cambiosConDiferenciaEjemplo(filtrado)
+  const anticipacion = calcularAnticipacion(filtrados)
+  const metodos = metodosPago(filtrados)
+  // Las incidencias son del canal y del período (no dependen de los filtros de servicio y ciudad).
+  const incidenciasDelCanal = incidenciasDelPeriodo(datos, periodo, canal)
+  const incidencias = resumenIncidencias(incidenciasDelCanal)
+  const cambios = cambiosConDiferencia(incidenciasDelCanal)
+  const intentosWeb = filtrado.compras + incidencias.pagosFallidos
   const nombreCanal = esWeb ? 'Web' : 'Agencia'
   const nombreOtro = esWeb ? 'Agencia' : 'Web'
   const color = esWeb ? 'var(--canal-web)' : 'var(--canal-agencia)'
@@ -382,7 +389,7 @@ export function DetalleCanal({ canal, onClose, pestanas, periodo, onPeriodoChang
             <p className="mt-2 text-sm text-text-500">{esWeb ? 'Cómo y cuándo compran los clientes en el portal.' : 'Ventas por sede y vendedor, medios de pago y cambios en mostrador.'}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full bg-warning-50 px-3 py-1.5 text-xs font-bold text-warning-text">Datos de ejemplo</span>
+            <EtiquetaDatos modoEjemplo={modoEjemplo} entorno={datos.entorno} />
             <label className="flex items-center gap-2 rounded-xl border border-border bg-surface-card px-3 py-2 text-sm shadow-sm">
               <CalendarDays size={16} className="text-text-500" aria-hidden="true" />Período
               <select value={periodo} onChange={(evento) => onPeriodoChange(Number(evento.target.value) as 7 | 30 | 90)} className="bg-transparent font-semibold outline-none" aria-label="Período">
@@ -414,7 +421,9 @@ export function DetalleCanal({ canal, onClose, pestanas, periodo, onPeriodoChang
           <Indicador titulo="Pasajes por compra" valor={decimal.format(pasajesPorCompra)} pie={<Variacion valor={variacion(pasajesPorCompra, pasajesPorCompraAntes)} texto="vs. período anterior" />} />
         </section>
 
-        {sinVentas ? <p className="rounded-xl bg-surface-sunken p-4 text-sm text-text-500">{esWeb ? 'No hay ventas simuladas para este servicio.' : 'No hay ventas simuladas para esta sede y servicio.'}</p> : <>
+        {!esWeb && !modoEjemplo && delCanal.length === 0 && <AvisoSinVentasAgencia />}
+
+        {sinVentas ? <p className="rounded-xl bg-surface-sunken p-4 text-sm text-text-500">{delCanal.length === 0 ? `No hay ventas por ${nombreCanal} en los últimos ${periodo} días.` : 'No hay ventas con estos filtros.'}</p> : <>
           <div className="grid gap-4 lg:grid-cols-2">
             <Tarjeta className="flex flex-col" titulo="Anticipación de compra" detalle="¿Con cuántos días de anticipación compran antes de viajar?">
               <AnticipacionCompra filas={anticipacion} esWeb={esWeb} />
@@ -426,28 +435,15 @@ export function DetalleCanal({ canal, onClose, pestanas, periodo, onPeriodoChang
 
           {esWeb ? (
             <Tarjeta titulo="¿Cuándo compran en la web?" detalle="Pasajes por día de la semana y franja horaria de compra">
-              <MapaHorario valores={comprasPorHorarioEjemplo(filtrado)} color={color} />
+              <MapaHorario valores={comprasPorHorario(filtrados)} color={color} />
             </Tarjeta>
           ) : (
             <div className="grid gap-4">
               <Tarjeta className="flex flex-col" titulo="Ventas por sede" detalle="Las 5 sedes que más venden, de mayor a menor">
                 <VentasPorSede filas={sedes} />
               </Tarjeta>
-              <Tarjeta titulo="Ranking de vendedores" detalle="Pasajes e ingresos por empleado (id_empleado)">
-                <div className="mt-5 overflow-x-auto rounded-xl border border-border">
-                  <table className="w-full min-w-[440px] text-sm">
-                    <thead className="bg-surface-sunken text-xs uppercase text-text-500"><tr><th scope="col" className="px-3 py-3 text-left">Vendedor</th><th scope="col" className="px-3 py-3 text-left">Sede</th><th scope="col" className="px-3 py-3 text-right">Pasajes</th><th scope="col" className="px-3 py-3 text-right">Ingresos</th><th scope="col" className="px-3 py-3 text-right">Ticket</th></tr></thead>
-                    <tbody>{vendedores.map((vendedor, indice) => (
-                      <tr key={vendedor.idEmpleado} className="border-t border-border">
-                        <th scope="row" className="px-3 py-3 text-left font-medium"><span className="mr-2 text-text-400">{indice + 1}.</span>{vendedor.nombre}<span className="block pl-5 text-xs font-normal text-text-500">ID {vendedor.idEmpleado}</span></th>
-                        <td className="px-3 py-3 text-text-700">{vendedor.sede}</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{numero.format(vendedor.pasajes)}</td>
-                        <td className="px-3 py-3 text-right font-semibold tabular-nums">{moneda.format(vendedor.ingresos)}</td>
-                        <td className="px-3 py-3 text-right tabular-nums text-text-700">{vendedor.pasajes === 0 ? '—' : precio.format(vendedor.ingresos / vendedor.pasajes)}</td>
-                      </tr>
-                    ))}</tbody>
-                  </table>
-                </div>
+              <Tarjeta titulo="Ranking de vendedores" detalle="Pasajes e ingresos por empleado">
+                <p className="mt-5 rounded-xl bg-surface-sunken p-4 text-sm text-text-500">Disponible cuando cada venta de mostrador guarde el empleado que la hizo.</p>
               </Tarjeta>
             </div>
           )}
@@ -457,7 +453,7 @@ export function DetalleCanal({ canal, onClose, pestanas, periodo, onPeriodoChang
               <Incidencia icono={<CalendarClock size={18} aria-hidden="true" />} titulo="Postergaciones" valor={incidencias.postergaciones} base={pasajes} detalle="Pasajes cambiados a otra fecha" />
               <Incidencia icono={<RotateCcw size={18} aria-hidden="true" />} titulo="Reembolsos" valor={incidencias.reembolsos} base={pasajes} detalle="Devoluciones aprobadas" />
               {esWeb
-                ? <Incidencia icono={<CreditCard size={18} aria-hidden="true" />} titulo="Pagos fallidos" valor={incidencias.pagosFallidos} base={filtrado.compras} detalle="Porcentaje sobre intentos de compra" />
+                ? <Incidencia icono={<CreditCard size={18} aria-hidden="true" />} titulo="Pagos fallidos" valor={incidencias.pagosFallidos} base={intentosWeb} detalle="Porcentaje sobre intentos de compra" />
                 : <li className="hover-elevar rounded-xl bg-surface-sunken p-4">
                     <div className="flex items-center gap-2 text-sm text-text-700"><span style={{ color: 'var(--serie-neutra)' }}><Repeat size={18} aria-hidden="true" /></span>Cambios de viaje con diferencia</div>
                     <p className="mt-2 font-display text-2xl font-bold tabular-nums text-text-900">{numero.format(cambios.conCobro)} <span className="text-sm font-semibold text-text-500">de {numero.format(cambios.cambios)} cambios</span></p>
@@ -486,7 +482,7 @@ export function DetalleCanal({ canal, onClose, pestanas, periodo, onPeriodoChang
           {esWeb && <ConversionPortal />}
         </>}
 
-        <p className="text-xs text-text-500">Vista de ejemplo: las cifras de este detalle son simuladas y se reemplazarán por los registros reales.</p>
+        <p className="text-xs text-text-500">{modoEjemplo ? 'Vista de ejemplo: las cifras de este detalle son simuladas.' : 'Cifras de ventas pagadas y no reembolsadas. Las postergaciones, reembolsos y pagos fallidos son de todo el canal en el período.'}</p>
       </Contenedor>
     </div>
   )

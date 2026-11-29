@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { AlertTriangle, Armchair, ArrowRight, CalendarClock, CreditCard, RotateCcw, Search, Ticket } from 'lucide-react'
-import type { DatosOperacion, FilaRanking, RutaOcupacion, SalidaEnRiesgo } from './datosOperacionEjemplo'
-import { ocupacionTotal } from './datosOperacionEjemplo'
+import type { PasajeComercial } from '@/types/dashboardComercial'
+import type { DatosOperacion, FilaRanking, RutaOcupacion, SalidaEnRiesgo } from './modelo'
+import { porcentajeOcupacion } from './calculos'
 import { coloresRanking } from './paletaRanking'
 import { OrigenesDestinos } from './OrigenesDestinos'
-import type { Totales } from './modelo'
 
 interface Props {
   datos: DatosOperacion
@@ -12,8 +12,8 @@ interface Props {
 }
 
 interface PropsPanorama extends Props {
-  web: Totales
-  agencia: Totales
+  /** Pasajes del período (ambos canales), para orígenes y destinos. */
+  pasajes: PasajeComercial[]
 }
 
 const moneda = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', maximumFractionDigits: 0 })
@@ -226,6 +226,18 @@ function asientosPorServicio(valores: number[]): number[] {
 }
 
 function Servicios({ filas }: { filas: FilaRanking[] }) {
+  if (filas.length === 0) {
+    return (
+      <article className="rounded-2xl border border-border bg-surface-card p-5 shadow-sm sm:p-6">
+        <h3 className="font-display text-lg font-bold text-text-900">Distribución por servicio</h3>
+        <p className="mt-3 rounded-xl bg-surface-sunken p-4 text-sm text-text-500">No hay pasajes vendidos en este período.</p>
+      </article>
+    )
+  }
+  return <DistribucionServicios filas={filas} />
+}
+
+function DistribucionServicios({ filas }: { filas: FilaRanking[] }) {
   const [metrica, setMetrica] = useState<'ingresos' | 'pasajes'>('ingresos')
   const [activo, setActivo] = useState<number | null>(null)
   const total = filas.reduce((suma, fila) => suma + fila[metrica], 0)
@@ -330,11 +342,16 @@ export function SalidasImpulso({ datos }: { datos: DatosOperacion }) {
         <div>
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-warning-text"><AlertTriangle size={15} aria-hidden="true" />Requiere atención</p>
           <h2 className="mt-1 font-display text-xl font-bold">Salidas que necesitan impulso</h2>
-          <p className="mt-1 text-sm text-text-500">Próximos días · por debajo del 40 % de ocupación</p>
+          <p className="mt-1 text-sm text-text-500">Próximas 72 horas · por debajo del 40 % de ocupación</p>
         </div>
-        <span className="rounded-full bg-warning-50 px-3 py-1 text-sm font-bold tabular-nums text-warning-text">{datos.salidasEnRiesgo.length}</span>
+        <span className="rounded-full bg-warning-50 px-3 py-1 text-sm font-bold tabular-nums text-warning-text">{numero.format(datos.totalSalidasEnRiesgo)}</span>
       </div>
-      <ul className="mt-5 grid gap-3 md:grid-cols-3">{datos.salidasEnRiesgo.map((fila) => <Salida key={`${fila.ruta}-${fila.salida}`} fila={fila} />)}</ul>
+      {datos.totalSalidasEnRiesgo === 0
+        ? <p className="mt-5 rounded-xl bg-surface-sunken p-4 text-sm text-text-500">Ninguna salida de las próximas 72 horas está por debajo del 40 %.</p>
+        : <>
+          <ul className="mt-5 grid gap-3 md:grid-cols-3">{datos.salidasEnRiesgo.map((fila) => <Salida key={`${fila.ruta}-${fila.salida}`} fila={fila} />)}</ul>
+          {datos.totalSalidasEnRiesgo > datos.salidasEnRiesgo.length && <p className="mt-3 text-xs text-text-500">Se muestran las {datos.salidasEnRiesgo.length} más próximas de {numero.format(datos.totalSalidasEnRiesgo)} salidas con baja venta.</p>}
+        </>}
     </article>
   )
 }
@@ -364,8 +381,8 @@ export function IncidenciasResumen({ datos, periodo }: Props) {
 }
 
 /** Contenido de la vista "Rutas y ocupación". */
-export function PanoramaRutas({ datos, periodo, web, agencia }: PropsPanorama) {
-  const total = ocupacionTotal(datos)
+export function PanoramaRutas({ datos, periodo, pasajes }: PropsPanorama) {
+  const total = { ...datos.ocupacion, porcentaje: porcentajeOcupacion(datos.ocupacion) }
 
   return (
     <div className="space-y-4">
@@ -377,24 +394,26 @@ export function PanoramaRutas({ datos, periodo, web, agencia }: PropsPanorama) {
         </article>
         <article className="rounded-2xl border border-warning-500/30 bg-warning-50 p-5 shadow-sm">
           <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-warning-text"><AlertTriangle size={16} aria-hidden="true" />Próximas salidas con baja venta</p>
-          <p className="mt-3 font-display text-3xl font-bold tabular-nums text-text-900">{datos.salidasEnRiesgo.length}</p>
-          <p className="mt-2 text-xs text-text-700">Salidas por debajo del 40 % de ocupación. Revisar promoción o capacidad.</p>
+          <p className="mt-3 font-display text-3xl font-bold tabular-nums text-text-900">{numero.format(datos.totalSalidasEnRiesgo)}</p>
+          <p className="mt-2 text-xs text-text-700">Salidas de las próximas 72 horas por debajo del 40 % de ocupación. Revisar promoción o capacidad.</p>
         </article>
       </div>
 
       <article className="rounded-2xl border border-border bg-surface-card p-5 shadow-sm sm:p-6">
         <h3 className="font-display text-lg font-bold">Ocupación por ruta</h3>
-        <p className="mt-1 text-sm text-text-500">Asientos ocupados ÷ capacidad de salidas realizadas en el período</p>
+        <p className="mt-1 text-sm text-text-500">Pasajes vendidos ÷ asientos de las salidas realizadas en el período · las 4 rutas con más pasajes</p>
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-700">
           <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full" style={{ backgroundColor: 'var(--color-success-500)' }} />Buena (75 % o más)</span>
           <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full" style={{ backgroundColor: 'var(--color-warning-500)' }} />Regular (60–74 %)</span>
           <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full" style={{ backgroundColor: 'var(--color-danger-500)' }} />Baja (menos de 60 %)</span>
           <span className="flex items-center gap-1.5"><i className="h-3 w-0.5 rounded-full bg-text-900" />Meta 75 %</span>
         </div>
-        <ul className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">{datos.ocupacionPorRuta.map((fila) => <MedidorOcupacion key={fila.nombre} fila={fila} />)}</ul>
+        {datos.ocupacionPorRuta.length === 0
+          ? <p className="mt-5 rounded-xl bg-surface-sunken p-4 text-sm text-text-500">Ninguna salida que ya partió en este período tuvo pasajes vendidos.</p>
+          : <ul className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">{datos.ocupacionPorRuta.map((fila) => <MedidorOcupacion key={fila.nombre} fila={fila} />)}</ul>}
       </article>
 
-      <OrigenesDestinos web={web} agencia={agencia} />
+      <OrigenesDestinos pasajes={pasajes} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Ranking titulo="Rutas de mayor ingreso" detalle={`5 rutas principales de ambos canales · últimos ${periodo} días`} filas={datos.rutasPorIngreso} />

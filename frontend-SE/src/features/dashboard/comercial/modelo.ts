@@ -51,3 +51,68 @@ export function variacion(actual: number, anterior: number): number | null {
 export function participacion(valor: number, total: number): number {
   return total === 0 ? 0 : (valor / total) * 100
 }
+
+/** Una parte de un total (un método de pago, un tramo de anticipación...). */
+export interface Segmento {
+  nombre: string
+  pasajes: number
+  ingresos: number
+}
+
+/** Una fila de un ranking (ruta, servicio, ciudad). */
+export type FilaRanking = Segmento
+
+/** Ventas de una ruta y un servicio. */
+export interface VentaDetalle {
+  ruta: string
+  ciudadSalida: string
+  servicio: string
+  pasajes: number
+  ingresos: number
+  /** Salidas distintas que tuvieron ventas. */
+  viajes: number
+}
+
+export interface IncidenciasCanal {
+  postergaciones: number
+  reembolsos: number
+  pagosFallidos: number
+}
+
+export interface CambiosConDiferencia {
+  cambios: number
+  conCobro: number
+  montoCobrado: number
+}
+
+export interface RutaOcupacion {
+  nombre: string
+  vendidos: number
+  capacidad: number
+}
+
+export interface SalidaEnRiesgo {
+  ruta: string
+  salida: string
+  vendidos: number
+  capacidad: number
+}
+
+export interface Ocupacion {
+  vendidos: number
+  capacidad: number
+}
+
+/** Datos de "Rutas y ocupación" y de las alertas del resumen. */
+export interface DatosOperacion {
+  servicios: FilaRanking[]
+  rutasPorIngreso: FilaRanking[]
+  /** Toda la red, salidas del período que ya partieron. */
+  ocupacion: Ocupacion
+  ocupacionAnterior: Ocupacion
+  ocupacionPorRuta: RutaOcupacion[]
+  /** Algunas de las próximas salidas con baja venta (el total va aparte). */
+  salidasEnRiesgo: SalidaEnRiesgo[]
+  totalSalidasEnRiesgo: number
+  incidencias: { devoluciones: number; cambiosFecha: number; pagosFallidos: number }
+}
