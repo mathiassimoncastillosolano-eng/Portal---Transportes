@@ -24,6 +24,31 @@ import lombok.Setter;
 public class Venta {
 
     public static final String ESTADO_PAGADA = "PAGADA";
+    public static final String ESTADO_PENDIENTE_PAGO = "PENDIENTE_PAGO";
+    public static final String CANAL_PORTAL = "PORTAL";
+    public static final String CANAL_SE = "SE";
+
+    // ... (campos existentes) ...
+
+    /** De dónde salió la venta: PORTAL o SE. El Portal no lo toca y queda con el valor por defecto. */
+    @Column(name = "canal", nullable = false, length = 10)
+    private String canal = CANAL_PORTAL;
+
+    /** Agente que vendió (solo ventas del SE). */
+    @Column(name = "id_empleado")
+    private Integer idEmpleado;
+
+    /** Clave única del envío: evita ventas duplicadas al confirmar dos veces. */
+    @Column(name = "clave_idempotencia", length = 64)
+    private String claveIdempotencia;
+
+    /** Viaje de una venta de agencia pendiente (sirve para reintentar tras un rechazo). */
+    @Column(name = "id_viaje")
+    private Long idViaje;
+
+    /** Pasajeros (JSON) de una venta pendiente; se borra cuando la venta queda pagada. */
+    @Column(name = "datos_pasajeros", length = 20000)
+    private String datosPasajeros;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

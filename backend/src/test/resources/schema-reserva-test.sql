@@ -117,6 +117,14 @@ CREATE TABLE IF NOT EXISTS auditoria_pago (
    (concepto = 'VENTA' AND id_pasaje IS NULL AND id_postergacion IS NULL)
    OR (concepto = 'CAMBIO_VIAJE' AND id_pasaje IS NOT NULL)),
  CONSTRAINT ck_auditoria_pago_postergacion CHECK (id_postergacion IS NULL OR resultado = 'APROBADO'),
- CONSTRAINT uq_auditoria_pago_idempotencia UNIQUE (clave_idempotencia),
- CONSTRAINT uq_auditoria_pago_postergacion UNIQUE (id_postergacion)
+  CONSTRAINT uq_auditoria_pago_idempotencia UNIQUE (clave_idempotencia),
+  CONSTRAINT uq_auditoria_pago_postergacion UNIQUE (id_postergacion)
 );
+
+-- HU-05: columnas nuevas de venta (migración 008_venta_agencia.sql).
+ALTER TABLE venta ADD COLUMN IF NOT EXISTS canal varchar(10) NOT NULL DEFAULT 'PORTAL';
+ALTER TABLE venta ADD COLUMN IF NOT EXISTS id_empleado integer;
+ALTER TABLE venta ADD COLUMN IF NOT EXISTS clave_idempotencia varchar(64);
+ALTER TABLE venta ADD COLUMN IF NOT EXISTS id_viaje bigint;
+ALTER TABLE venta ADD COLUMN IF NOT EXISTS datos_pasajeros varchar(20000);
+ALTER TABLE venta ADD CONSTRAINT IF NOT EXISTS uq_venta_clave_idempotencia UNIQUE (clave_idempotencia);
