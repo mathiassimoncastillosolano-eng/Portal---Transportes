@@ -1,6 +1,7 @@
 import type { EstadoPasaje, ViajeHistorial } from '@/types/cliente'
 import { formatearFechaLarga, nombrePropio } from '@/utils/formato'
 import { AZUL, cargarLogo, GRIS, VERDE, VERDE_OSCURO } from '@/features/pasajes/pdfCambio/estiloPdf'
+import { TEXTO_CAMBIOS_VIAJE } from '@/features/ticketing/components/AvisoCambiosViaje'
 
 export const ETIQUETA_ESTADO: Record<EstadoPasaje, string> = {
   CONFIRMADA: 'Confirmada',
@@ -148,6 +149,19 @@ export async function descargarPdfBoleto(viaje: ViajeHistorial) {
   pdf.text('Precio', 18, y)
   pdf.setFontSize(13)
   pdf.text(doc.boleto.precio, 192, y, { align: 'right' })
+
+  // Aviso de cambios de viaje
+  y += 12
+  const aviso = partir(TEXTO_CAMBIOS_VIAJE, 170, 8, false)
+  const altoAviso = aviso.length * 4 + 8
+  pdf.setFillColor(243, 246, 248)
+  pdf.setDrawColor(205, 219, 224)
+  pdf.setLineWidth(0.2)
+  pdf.roundedRect(18, y, 174, altoAviso, 2, 2, 'FD')
+  pdf.setFont('helvetica', 'normal')
+  pdf.setFontSize(8)
+  pdf.setTextColor(...GRIS)
+  aviso.forEach((linea, i) => pdf.text(linea, 23, y + 6 + i * 4))
 
   // Nota al pie
   const pie = partir(doc.nota, 170, 8, false)

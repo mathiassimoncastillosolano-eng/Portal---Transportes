@@ -80,4 +80,18 @@ public interface ViajeAsientoRepositorio extends JpaRepository<ViajeAsiento, Int
 
     @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(:clave))) t", nativeQuery = true)
     Integer bloquearSesion(@Param("clave") String clave);
+
+        /** Vuelve a DISPONIBLE asientos OCUPADOS (pago rechazado de una venta de agencia). */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE ViajeAsiento va SET va.estadoViajeAsiento = 'DISPONIBLE', va.fechaExpiracionBloqueo = null, "
+         + "va.tokenBloqueo = null, va.idPasajero = null "
+         + "WHERE va.idViajeAsiento IN :ids AND va.estadoViajeAsiento = 'OCUPADO'")
+    int liberarOcupados(@Param("ids") List<Integer> ids);
+
+    /** Ocupa el asiento solo si sigue DISPONIBLE (reintento de pago tras un rechazo). */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE ViajeAsiento va SET va.estadoViajeAsiento = 'OCUPADO', va.fechaExpiracionBloqueo = null, "
+         + "va.tokenBloqueo = null, va.idPasajero = :idPasajero "
+         + "WHERE va.idViajeAsiento = :idViajeAsiento AND va.estadoViajeAsiento = 'DISPONIBLE'")
+    int ocuparSiDisponible(@Param("idViajeAsiento") Integer idViajeAsiento, @Param("idPasajero") Integer idPasajero);
 }

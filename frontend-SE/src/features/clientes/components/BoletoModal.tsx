@@ -11,6 +11,7 @@ import type { ViajeHistorial } from '@/types/cliente'
 import { cn } from '@/utils/cn'
 import { nombrePropio } from '@/utils/formato'
 import { descargarPdfBoleto, ETIQUETA_ESTADO, formatearPrecio, textoLlegada, textoSalida, tituloDocumento } from '../utils/boleto'
+import { AvisoCambiosViaje } from '@/features/ticketing/components/AvisoCambiosViaje'
 
 interface BoletoModalProps {
   viaje: ViajeHistorial | null
@@ -104,6 +105,8 @@ export function BoletoModal({ viaje, onClose }: BoletoModalProps) {
               </div>
             </div>
           </div>
+
+          <AvisoCambiosViaje />
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="outline" onClick={onClose}>

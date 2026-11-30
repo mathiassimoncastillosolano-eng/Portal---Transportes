@@ -5,6 +5,7 @@ import { useToastStore } from '@/stores/toastStore'
 import type { AsientoConsulta, SesionReserva, ViajeConsulta } from '@/types/consultaViaje'
 import { fechaHoyLima } from '@/utils/fechas'
 import { validarPasajero } from '../utils/validaciones'
+import type { VentaRegistrada } from '@/types/venta'
 import {
   MAX_ASIENTOS,
   MINUTOS_BLOQUEO,
@@ -30,6 +31,7 @@ const estadoInicial = () => ({
   procesando: null as number | null,
   asientoActivo: null as number | null,
   pasajerosPorAsiento: {} as Record<number, PasajeroForm>,
+  ventaRegistrada: null as VentaRegistrada | null,
 })
 
 const mensajeDe = (e: unknown, defecto: string) => (esApiError(e) ? e.message : defecto)
@@ -52,13 +54,14 @@ interface WizardState extends ReturnType<typeof estadoInicial> {
   irA: (paso: PasoId) => void
   volverABuscar: () => void
   cancelarRegistro: () => void
+  setVentaRegistrada: (venta: VentaRegistrada | null) => void
 }
 
 export const useTicketWizardStore = create<WizardState>()((set, get) => {
   const notificar = useToastStore.getState().push
 
   function vaciarSeleccion() {
-    set({ sesion: null, asientos: [], asientoActivo: null, pasajerosPorAsiento: {}, procesando: null })
+    set({ sesion: null, asientos: [], asientoActivo: null, pasajerosPorAsiento: {}, procesando: null, ventaRegistrada: null })
   }
 
   return {
@@ -157,6 +160,7 @@ export const useTicketWizardStore = create<WizardState>()((set, get) => {
     },
 
     liberadoPorServidor: (idAsiento) => {
+      if (get().ventaRegistrada) return // ya hay venta: los eventos de sus propios asientos no deben vaciar la pantalla
       const actual = get()
       if (actual.procesando === idAsiento || !actual.asientos.some((a) => a.idAsiento === idAsiento)) return
       const asientos = actual.asientos.filter((a) => a.idAsiento !== idAsiento)
@@ -176,7 +180,7 @@ export const useTicketWizardStore = create<WizardState>()((set, get) => {
 
     vencerSesion: () => {
       const actual = get()
-      if (!actual.sesion) return
+      if (!actual.sesion || actual.ventaRegistrada) return
       if (actual.viaje) liberarEnServidor(actual.viaje.id, actual.sesion.tokenSesion)
       set({
         sesion: null,
@@ -195,6 +199,8 @@ export const useTicketWizardStore = create<WizardState>()((set, get) => {
 
     setAsientoActivo: (idAsiento) => set({ asientoActivo: idAsiento }),
 
+    setVentaRegistrada: (venta) => set({ ventaRegistrada: venta }),
+    
     setDatosPasajero: (idAsiento, parcial) => {
       const actual = get()
       const previo = actual.pasajerosPorAsiento[idAsiento]

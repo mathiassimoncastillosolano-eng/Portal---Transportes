@@ -73,7 +73,7 @@ public class ConfiguracionSeguridad {
                                                                 "/v3/api-docs/**",
                                                                 "/v3/api-docs.yaml")
                                                 .permitAll()
-
+    
                                                 // Salud del backend: pública (la usan Render y la pantalla de
                                                 // carga del frontend).
                                                 .requestMatchers(HttpMethod.GET, "/api/health/live",
@@ -116,6 +116,8 @@ public class ConfiguracionSeguridad {
                                                 // Va antes de /api/pasajes/** porque gana la primera regla que coincide.
                                                 .requestMatchers("/api/pasajes/*/cambio-viaje/**").hasRole("AGENCIA")
                                                 .requestMatchers("/api/pasajes/**").hasAnyRole("AGENCIA", "GERENTE")
+                                                // Venta y pago en agencia (HU-05): solo el personal de agencia.
+                                                .requestMatchers("/api/ventas/**").hasRole("AGENCIA")
                                                 // Dashboard del Sistema Empresarial: solo el gerente (ventas e
                                                 // ingresos de toda la empresa).
                                                 .requestMatchers("/api/dashboard/**").hasRole("GERENTE")
