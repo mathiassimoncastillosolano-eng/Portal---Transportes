@@ -7,6 +7,7 @@ import { perfilService } from '@/services/api/perfilService'
 import { esApiError } from '@/services/api/httpClient'
 import { TODAS_LAS_SEDES, useAuthStore } from '@/stores/authStore'
 import { CambiarContrasena } from './CambiarContrasena'
+import { ConfirmarCambiosModal } from './ConfirmarCambiosModal'
 import { useToastStore } from '@/stores/toastStore'
 
 const TELEFONO_VALIDO = /^$|^[0-9+\s-]{6,20}$/
@@ -17,6 +18,8 @@ interface Formulario {
   apellidos: string
   nroTelefono: string
 }
+
+const camposBloqueados = 'cursor-not-allowed bg-surface-sunken text-text-700 focus:border-border-strong focus:ring-0'
 
 const vacio: Formulario = { nombres: '', apellidos: '', nroTelefono: '' }
 
@@ -34,6 +37,7 @@ export function PerfilView() {
   const [formulario, setFormulario] = useState<Formulario>(vacio)
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [errores, setErrores] = useState<Partial<Record<keyof Formulario, string>>>({})
 
@@ -52,22 +56,24 @@ export function PerfilView() {
     return () => { vigente = false }
   }, [])
 
-  const hayCambios = formulario.nombres !== original.nombres || formulario.apellidos !== original.apellidos || formulario.nroTelefono !== original.nroTelefono
+  const hayCambios = formulario.nroTelefono !== original.nroTelefono
 
   function validar(datos: Formulario) {
     const nuevos: Partial<Record<keyof Formulario, string>> = {}
-    if (!datos.nombres) nuevos.nombres = 'Ingresa tus nombres.'
-    if (!datos.apellidos) nuevos.apellidos = 'Ingresa tus apellidos.'
     if (!TELEFONO_VALIDO.test(datos.nroTelefono)) nuevos.nroTelefono = 'Usa solo números, espacios, + o - (6 a 20 caracteres).'
     return nuevos
   }
 
-  async function guardar(evento: FormEvent) {
+  function solicitarGuardado(evento: FormEvent) {
     evento.preventDefault()
-    const datos = { nombres: formulario.nombres.trim(), apellidos: formulario.apellidos.trim(), nroTelefono: formulario.nroTelefono.trim() }
-    const nuevos = validar(datos)
+    const nuevos = validar({ ...original, nroTelefono: formulario.nroTelefono.trim() })
     setErrores(nuevos)
-    if (Object.keys(nuevos).length > 0) return
+    if (Object.keys(nuevos).length > 0 || !hayCambios) return
+    setConfirmando(true)
+  }
+
+  async function guardar() {
+    const datos = { nombres: original.nombres, apellidos: original.apellidos, nroTelefono: formulario.nroTelefono.trim() }
     setGuardando(true)
     try {
       const perfil = await perfilService.actualizar(datos)
@@ -80,6 +86,7 @@ export function PerfilView() {
       avisar({ tone: 'danger', title: 'No se pudo guardar', description: esApiError(error) ? error.message : 'Inténtalo de nuevo en unos segundos.' })
     } finally {
       setGuardando(false)
+      setConfirmando(false)
     }
   }
 
@@ -118,13 +125,14 @@ export function PerfilView() {
           </aside>
 
           <div className="space-y-6">
-          <form onSubmit={guardar} noValidate className="space-y-6 rounded-2xl border border-border bg-surface-card p-5 shadow-sm sm:p-6">
+          <form onSubmit={solicitarGuardado} noValidate className="space-y-6 rounded-2xl border border-border bg-surface-card p-5 shadow-sm sm:p-6">
             <section className="space-y-4">
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text-900"><UserRound size={18} aria-hidden="true" />Datos personales</h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Input label="Nombres" value={formulario.nombres} onChange={cambiar('nombres')} error={errores.nombres} maxLength={100} autoComplete="given-name" />
-                <Input label="Apellidos" value={formulario.apellidos} onChange={cambiar('apellidos')} error={errores.apellidos} maxLength={100} autoComplete="family-name" />
+                <Input label="Nombres" value={formulario.nombres} readOnly trailing={<Lock size={14} className="text-text-400" aria-hidden="true" />} className={camposBloqueados} />
+                <Input label="Apellidos" value={formulario.apellidos} readOnly trailing={<Lock size={14} className="text-text-400" aria-hidden="true" />} className={camposBloqueados} />
               </div>
+              <p className="flex items-center gap-1.5 text-xs text-text-500"><ShieldCheck size={14} aria-hidden="true" />Tus nombres y apellidos no se pueden modificar. Si hay un error, pide ayuda al administrador del sistema.</p>
             </section>
 
             <section className="space-y-4 border-t border-border pt-6">
@@ -150,6 +158,15 @@ export function PerfilView() {
           </div>
         </div>
       )}
+      <ConfirmarCambiosModal
+        open={confirmando}
+        cambios={[{ etiqueta: 'Número de celular', antes: original.nroTelefono, despues: formulario.nroTelefono.trim() }]}
+        nombre={nombreCompleto}
+        correo={correo}
+        guardando={guardando}
+        onConfirmar={guardar}
+        onCancelar={() => setConfirmando(false)}
+      />
     </div>
   )
 }
