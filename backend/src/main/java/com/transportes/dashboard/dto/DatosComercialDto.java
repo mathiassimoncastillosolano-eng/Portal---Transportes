@@ -16,8 +16,9 @@ import java.util.List;
  * @param ocupacionRutas       ocupación diaria de las rutas que tuvieron ventas
  * @param salidasEnRiesgo      las próximas salidas (72 h) con baja venta, de la más cercana a la más lejana
  * @param totalSalidasEnRiesgo cuántas salidas de las próximas 72 h tienen baja venta
+ * @param ciudades             ciudades con agencia activa (opciones de los filtros de ciudad y sede), en orden
  */
 public record DatosComercialDto(LocalDate hoy, LocalDate desde, String entorno, List<PasajeComercialDto> pasajes,
         List<IncidenciaDto> incidencias, List<OcupacionDiaDto> ocupacionRed, List<OcupacionDiaDto> ocupacionRutas,
-        List<SalidaRiesgoDto> salidasEnRiesgo, int totalSalidasEnRiesgo) {
+        List<SalidaRiesgoDto> salidasEnRiesgo, int totalSalidasEnRiesgo, List<String> ciudades) {
 }

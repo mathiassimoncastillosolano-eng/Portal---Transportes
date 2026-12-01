@@ -15,6 +15,8 @@ export const dashboardComercialService: DashboardComercialService = {
       ...datos,
       pasajes: datos.pasajes.map((pasaje) => ({ ...pasaje, precio: Number(pasaje.precio) })),
       incidencias: datos.incidencias.map((incidencia) => ({ ...incidencia, monto: Number(incidencia.monto) })),
+      // Si el backend aún no envía las ciudades (versión anterior), los filtros usan solo las ciudades con ventas.
+      ciudades: Array.isArray(datos.ciudades) ? datos.ciudades : [],
     }
   },
 }

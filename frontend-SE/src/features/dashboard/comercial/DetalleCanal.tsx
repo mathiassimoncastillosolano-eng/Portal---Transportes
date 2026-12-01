@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Building2, CalendarClock, CalendarDays, CreditCard, Banknote, Smartphone, CalendarCheck, Clock, MapPin, Zap, Globe2, Minus, Repeat, RotateCcw, Star, Wallet } from 'lucide-react'
-import type { DatosComercial } from '@/types/dashboardComercial'
+import type { DatosComercial, PasajeComercial } from '@/types/dashboardComercial'
 import type { Canal, Segmento, Totales, VentaDetalle } from './modelo'
 import { participacion, variacion } from './modelo'
 import {
-  anticipacion as calcularAnticipacion, cambiosConDiferencia, comprasPorHorario, contarCompras, detallePorRuta, diasSemana,
+  anticipacion as calcularAnticipacion, cambiosConDiferencia, ciudadesDelFiltro, comprasPorHorario, contarCompras, detallePorRuta, diasSemana,
   franjasHorarias, incidenciasDelPeriodo, metodosPago, pasajesDelPeriodo, resumenIncidencias, sedeDe, vendedores as rankingVendedores,
 } from './calculos'
 import { AvisoSinVentasAgencia, EtiquetaDatos } from './Avisos'
@@ -24,8 +24,6 @@ interface Props {
   pestanas?: ReactNode
   periodo: 7 | 30 | 90
   onPeriodoChange: (periodo: 7 | 30 | 90) => void
-  totales: Totales
-  anteriores: Totales
   otroCanal: Totales
   integrado?: boolean
 }
@@ -330,7 +328,12 @@ function RankingRutas({ filas }: { filas: Resumen[] }) {
   )
 }
 
-export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pestanas, periodo, onPeriodoChange, totales, anteriores, otroCanal, integrado = false }: Props) {
+/** Pasajes, ingresos y compras de una lista de pasajes. */
+function totalesDe(lista: PasajeComercial[]): Totales {
+  return { pasajes: lista.length, ingresos: lista.reduce((suma, pasaje) => suma + pasaje.precio, 0), compras: contarCompras(lista) }
+}
+
+export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pestanas, periodo, onPeriodoChange, otroCanal, integrado = false }: Props) {
   useEffect(() => { window.scrollTo(0, 0) }, [])
   const [servicio, setServicio] = useState('todos')
   const [ciudadSalida, setCiudadSalida] = useState('todas')
@@ -338,23 +341,24 @@ export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pesta
   // Pasajes del canal en el período; los filtros de servicio y ciudad se aplican sobre ellos.
   const delCanal = pasajesDelPeriodo(datos, periodo, canal)
   const servicios = [...new Set(delCanal.map((pasaje) => pasaje.servicio))].sort((a, b) => a.localeCompare(b, 'es'))
-  // Web: ciudad de origen del viaje. Agencia: ciudad de la agencia donde se vendió.
-  const ciudadesFiltro = [...new Set(delCanal.map(sedeDe))].sort((a, b) => a.localeCompare(b, 'es'))
-  const filtrados = delCanal.filter((pasaje) =>
+  // Web: ciudad de origen del viaje. Agencia: ciudad de la agencia donde se vendió. Se listan todas las ciudades.
+  const ciudadesFiltro = ciudadesDelFiltro(datos.ciudades, delCanal)
+  const cumpleFiltros = (pasaje: PasajeComercial) =>
     (servicio === 'todos' || pasaje.servicio === servicio) &&
-    (ciudadSalida === 'todas' || sedeDe(pasaje) === ciudadSalida),
-  )
+    (ciudadSalida === 'todas' || sedeDe(pasaje) === ciudadSalida)
+  const filtrados = delCanal.filter(cumpleFiltros)
   const filtradas = detallePorRuta(filtrados)
-  const pasajes = filtrados.length
-  const ingresos = filtrados.reduce((suma, pasaje) => suma + pasaje.precio, 0)
-  const filtrado: Totales = { pasajes, ingresos, compras: contarCompras(filtrados) }
+  const filtrado = totalesDe(filtrados)
+  const { pasajes, ingresos } = filtrado
+  // El período anterior con los mismos filtros, para que las variaciones comparen la misma ciudad y servicio.
+  const anterior = totalesDe(pasajesDelPeriodo(datos, periodo, canal, 1).filter(cumpleFiltros))
 
   const rutas = agrupar(filtradas, 'ruta')
   const sedes = agrupar(filtradas, 'ciudadSalida')
   const ticket = pasajes === 0 ? 0 : ingresos / pasajes
   const ticketOtro = otroCanal.pasajes === 0 ? 0 : otroCanal.ingresos / otroCanal.pasajes
-  const pasajesPorCompra = totales.compras === 0 ? 0 : totales.pasajes / totales.compras
-  const pasajesPorCompraAntes = anteriores.compras === 0 ? 0 : anteriores.pasajes / anteriores.compras
+  const pasajesPorCompra = filtrado.compras === 0 ? 0 : filtrado.pasajes / filtrado.compras
+  const pasajesPorCompraAntes = anterior.compras === 0 ? 0 : anterior.pasajes / anterior.compras
   const anticipacion = calcularAnticipacion(filtrados)
   const metodos = metodosPago(filtrados)
   // Las incidencias son del canal y del período (no dependen de los filtros de servicio y ciudad).
@@ -368,6 +372,11 @@ export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pesta
   const color = esWeb ? 'var(--canal-web)' : 'var(--canal-agencia)'
   const Contenedor = integrado ? 'div' : 'main'
   const sinVentas = pasajes === 0
+  const mensajeSinVentas = delCanal.length === 0
+    ? `No hay ventas por ${nombreCanal} en los últimos ${periodo} días.`
+    : ciudadSalida !== 'todas' && servicio === 'todos'
+      ? `${ciudadSalida} no tiene ventas por ${nombreCanal} en los últimos ${periodo} días.`
+      : 'No hay ventas con estos filtros.'
 
   return (
     <div className={integrado ? 'text-text-900' : 'min-h-screen bg-surface text-text-900'}>
@@ -417,15 +426,15 @@ export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pesta
         </section>
 
         <section aria-label="Indicadores del canal" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Indicador titulo="Pasajes vendidos" valor={numero.format(pasajes)} pie={<Variacion valor={variacion(totales.pasajes, anteriores.pasajes)} texto="vs. período anterior" />} />
-          <Indicador titulo="Ingresos netos" valor={moneda.format(ingresos)} pie={<Variacion valor={variacion(totales.ingresos, anteriores.ingresos)} texto="vs. período anterior" />} />
+          <Indicador titulo="Pasajes vendidos" valor={numero.format(pasajes)} pie={<Variacion valor={variacion(filtrado.pasajes, anterior.pasajes)} texto="vs. período anterior" />} />
+          <Indicador titulo="Ingresos netos" valor={moneda.format(ingresos)} pie={<Variacion valor={variacion(filtrado.ingresos, anterior.ingresos)} texto="vs. período anterior" />} />
           <Indicador titulo="Ticket promedio" valor={sinVentas ? '—' : precio.format(ticket)} pie={sinVentas ? 'Sin ventas con estos filtros' : <Variacion valor={variacion(ticket, ticketOtro)} texto={`vs. ${nombreOtro} (${precio.format(ticketOtro)})`} neutral />} />
-          <Indicador titulo="Pasajes por compra" valor={decimal.format(pasajesPorCompra)} pie={<Variacion valor={variacion(pasajesPorCompra, pasajesPorCompraAntes)} texto="vs. período anterior" />} />
+          <Indicador titulo="Pasajes por compra" valor={sinVentas ? '—' : decimal.format(pasajesPorCompra)} pie={sinVentas ? 'Sin ventas con estos filtros' : <Variacion valor={variacion(pasajesPorCompra, pasajesPorCompraAntes)} texto="vs. período anterior" />} />
         </section>
 
         {!esWeb && !modoEjemplo && delCanal.length === 0 && <AvisoSinVentasAgencia />}
 
-        {sinVentas ? <p className="rounded-xl bg-surface-sunken p-4 text-sm text-text-500">{delCanal.length === 0 ? `No hay ventas por ${nombreCanal} en los últimos ${periodo} días.` : 'No hay ventas con estos filtros.'}</p> : <>
+        {sinVentas ? <p className="rounded-xl bg-surface-sunken p-4 text-sm text-text-500">{mensajeSinVentas}</p> : <>
           <div className="grid gap-4 lg:grid-cols-2">
             <Tarjeta className="flex flex-col" titulo="Anticipación de compra" detalle="¿Con cuántos días de anticipación compran antes de viajar?">
               <AnticipacionCompra filas={anticipacion} esWeb={esWeb} />

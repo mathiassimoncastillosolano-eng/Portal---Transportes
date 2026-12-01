@@ -76,9 +76,10 @@ class DashboardComercialIntegracionTest {
             jdbc.update("DELETE FROM " + tabla);
         }
         jdbc.update("INSERT INTO ubicacion(id_ubicacion,nombre,activa) OVERRIDING SYSTEM VALUE "
-                + "VALUES(1,'Lima',true),(2,'Cusco',true),(3,'Arequipa',true)");
+                + "VALUES(1,'Lima',true),(2,'Cusco',true),(3,'Arequipa',true),(4,'Tumbes',true),(5,'Ica',false)");
         jdbc.update("INSERT INTO agencia(id_agencia,id_ubicacion,nombre_agencia,activa) VALUES"
-                + "(1,1,'Ruta Libre - Lima',true),(2,2,'Ruta Libre - Cusco',true),(3,3,'Ruta Libre - Arequipa',true)");
+                + "(1,1,'Ruta Libre - Lima',true),(2,2,'Ruta Libre - Cusco',true),(3,3,'Ruta Libre - Arequipa',true),"
+                + "(4,4,'Ruta Libre - Tumbes',true),(5,5,'Ruta Libre - Ica',true),(6,1,'Ruta Libre - Lima 2',true)");
         jdbc.update("INSERT INTO ruta(id_ruta,id_agencia_origen,id_agencia_destino,activa) VALUES(1,1,2,true),(2,2,3,true)");
         jdbc.update("INSERT INTO programacion_viaje(id_programacion,id_ruta,activa) VALUES(1,1,true),(2,2,true)");
         jdbc.update("INSERT INTO tipo_bus(id_tipo_bus,nombre_tipo) OVERRIDING SYSTEM VALUE VALUES(1,'Bus Cama')");
@@ -140,6 +141,12 @@ class DashboardComercialIntegracionTest {
         assertEquals(null, primero.vendedor());
 
         assertEquals(1, servicio.obtener("sandbox").pasajes().size());
+    }
+
+    @Test
+    void listaTodasLasCiudadesConAgenciaAunqueNoTenganVentas() {
+        // Tumbes no tiene ventas pero sí aparece; Ica no, porque la ciudad está inactiva; Lima (2 agencias) sale una vez.
+        assertEquals(List.of("Arequipa", "Cusco", "Lima", "Tumbes"), servicio.obtener(null).ciudades());
     }
 
     @Test

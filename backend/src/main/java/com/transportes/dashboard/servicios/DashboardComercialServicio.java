@@ -69,7 +69,8 @@ public class DashboardComercialServicio {
                 repositorio.ocupacionRed(entornoValido, desde, ahora),
                 repositorio.ocupacionRutas(entornoValido, desde, ahora),
                 enRiesgo.subList(0, Math.min(SALIDAS_A_MOSTRAR, enRiesgo.size())),
-                enRiesgo.size());
+                enRiesgo.size(),
+                repositorio.ciudades());
     }
 
     /** SANDBOX (ventas de prueba) o PRODUCTION (ventas reales). Si no se indica, se usa PRODUCTION. */
