@@ -12,6 +12,11 @@ const rutas = [
   ['Trujillo', 'Lima'], ['Lima', 'Trujillo'], ['Chiclayo', 'Lima'], ['Piura', 'Trujillo'], ['Lima', 'Pacasmayo'],
   ['Trujillo', 'Cajamarca'], ['Chiclayo', 'Máncora'], ['Pacasmayo', 'Chiclayo'], ['Piura', 'Máncora'], ['Cusco', 'Lima'],
 ]
+/** Las 15 ciudades con agencia (como devuelve el backend); algunas no tienen ventas en estos datos. */
+const CIUDADES = [
+  'Cajamarca', 'Chepén', 'Chiclayo', 'Chimbote', 'Huaraz', 'Jaén', 'Lima', 'Máncora', 'Pacasmayo', 'Paita', 'Piura',
+  'Sullana', 'Talara', 'Trujillo', 'Tumbes',
+]
 const servicios = [
   { nombre: 'Semi Cama', precio: 70 }, { nombre: 'Estándar', precio: 55 }, { nombre: 'Bus Cama', precio: 90 }, { nombre: 'Prime', precio: 120 },
 ]
@@ -92,6 +97,7 @@ function generar(): DatosComercial {
       { origen: 'Piura', destino: 'Trujillo', salida: '2026-11-25T07:15:00', vendidos: 15, capacidad: 44 },
     ],
     totalSalidasEnRiesgo: 3,
+    ciudades: CIUDADES,
   }
 }
 

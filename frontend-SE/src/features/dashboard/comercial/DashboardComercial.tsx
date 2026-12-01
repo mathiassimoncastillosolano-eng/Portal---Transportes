@@ -266,8 +266,6 @@ export function DashboardComercial({ datos: datosApi, modoEjemplo = false, integ
         pestanas={conMenu ? <PestanasCanal canal={vista} onCambiar={setCanal} /> : undefined}
         periodo={periodo}
         onPeriodoChange={setPeriodo}
-        totales={vista === 'web' ? hoy.web : hoy.agencia}
-        anteriores={vista === 'web' ? antes.web : antes.agencia}
         otroCanal={vista === 'web' ? hoy.agencia : hoy.web}
         integrado={integrado}
       />

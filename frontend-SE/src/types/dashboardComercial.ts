@@ -57,4 +57,6 @@ export interface DatosComercial {
   ocupacionRutas: OcupacionDia[]
   salidasEnRiesgo: SalidaRiesgo[]
   totalSalidasEnRiesgo: number
+  /** Ciudades con agencia activa (las opciones de los filtros "Ciudad de origen" y "Sede"), en orden alfabético. */
+  ciudades: string[]
 }

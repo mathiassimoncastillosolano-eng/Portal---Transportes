@@ -102,6 +102,16 @@ export function agruparPasajes(pasajes: PasajeComercial[], clave: (pasaje: Pasaj
  */
 export const sedeDe = (pasaje: PasajeComercial) => pasaje.sede ?? pasaje.origen
 
+/**
+ * Opciones del filtro de ciudad: todas las ciudades con las que trabaja la empresa (cada una es una agencia del
+ * Sistema Empresarial), tengan ventas o no, para que el gerente vea también dónde no se vende. Se suman las
+ * ciudades que aparecen en las ventas por si alguna ya no está en el catálogo (agencia cerrada). Sin repetir y en orden.
+ */
+export function ciudadesDelFiltro(catalogo: string[], pasajes: PasajeComercial[]): string[] {
+  const ciudades = new Set([...catalogo, ...pasajes.map(sedeDe)])
+  return [...ciudades].sort((a, b) => a.localeCompare(b, 'es'))
+}
+
 /** Ranking de vendedores de agencia: pasajes e ingresos por empleado, de mayor a menor ingreso. */
 export function vendedores(pasajes: PasajeComercial[]): Vendedor[] {
   const grupos = new Map<number, Vendedor>()

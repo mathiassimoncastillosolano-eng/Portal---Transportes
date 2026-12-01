@@ -129,6 +129,22 @@ public class DashboardComercialRepositorio {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Ciudades con las que trabaja la empresa: cada ciudad activa que tiene al menos una agencia activa (una agencia
+     * del Sistema Empresarial). Son las opciones de los filtros "Ciudad de origen" y "Sede", aunque no tengan ventas.
+     * DISTINCT junta las ciudades con dos agencias (Lima, Trujillo...).
+     */
+    public List<String> ciudades() {
+        String sql = """
+                SELECT DISTINCT u.nombre
+                FROM ubicacion u
+                JOIN agencia a ON a.id_ubicacion = u.id_ubicacion
+                WHERE u.activa = true AND a.activa = true
+                ORDER BY u.nombre
+                """;
+        return jdbc.query(sql, (rs, fila) -> rs.getString("nombre"));
+    }
+
     /** Pasajes vendidos entre desde y hasta (ambos días inclusive). */
     public List<PasajeComercialDto> pasajes(String entorno, LocalDate desde, LocalDate hasta) {
         return jdbc.query(SQL_PASAJES, parametrosDeRango(entorno, desde, hasta), (rs, fila) -> new PasajeComercialDto(
