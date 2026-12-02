@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, Armchair, ArrowRight, CalendarClock, CreditCard, RotateCcw, Search, Ticket } from 'lucide-react'
+import { AlertTriangle, Armchair, CalendarClock, CreditCard, RotateCcw } from 'lucide-react'
 import type { PasajeComercial } from '@/types/dashboardComercial'
 import type { DatosOperacion, FilaRanking, RutaOcupacion, SalidaEnRiesgo } from './modelo'
 import { porcentajeOcupacion } from './calculos'
@@ -423,19 +423,5 @@ export function PanoramaRutas({ datos, periodo, pasajes, ciudades }: PropsPanora
       </div>
       <TablaRutas filas={datos.rutasPorIngreso} />
     </div>
-  )
-}
-
-/** Solo aplica a la web: se muestra en su detalle. */
-export function ConversionPortal() {
-  return (
-    <section aria-labelledby="conversion-titulo" className="rounded-2xl border border-dashed border-border-strong bg-surface-card p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-text-500">Siguiente etapa</p><h2 id="conversion-titulo" className="mt-1 font-display text-xl font-bold">Conversión del portal</h2><p className="mt-1 text-sm text-text-500">Disponible cuando el portal registre cada paso de la compra.</p></div><span className="rounded-full bg-surface-sunken px-3 py-1 text-xs font-semibold text-text-700">Pendiente de datos</span></div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-xl bg-surface-sunken p-3 text-sm text-text-700"><Search size={18} aria-hidden="true" />Búsquedas <ArrowRight size={15} className="ml-auto text-text-400" aria-hidden="true" /></div>
-        <div className="flex items-center gap-3 rounded-xl bg-surface-sunken p-3 text-sm text-text-700"><Ticket size={18} aria-hidden="true" />Reservas <ArrowRight size={15} className="ml-auto text-text-400" aria-hidden="true" /></div>
-        <div className="flex items-center gap-3 rounded-xl bg-surface-sunken p-3 text-sm text-text-700"><CreditCard size={18} aria-hidden="true" />Pagos confirmados</div>
-      </div>
-    </section>
   )
 }
