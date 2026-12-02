@@ -289,7 +289,7 @@ export function DashboardComercial({ datos: datosApi, modoEjemplo = false, integ
               <SelectorPeriodo periodo={periodo} onChange={setPeriodo} />
             </div>
           </div>
-          <PanoramaRutas datos={operacion} periodo={periodo} pasajes={pasajesDelPeriodo(datosApi, periodo)} />
+          <PanoramaRutas datos={operacion} periodo={periodo} pasajes={pasajesDelPeriodo(datosApi, periodo)} ciudades={datosApi.ciudades} />
         </Contenedor>
       </div>
     )
