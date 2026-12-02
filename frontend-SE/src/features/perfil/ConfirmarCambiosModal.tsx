@@ -19,11 +19,15 @@ interface ConfirmarCambiosModalProps {
   guardando: boolean
   onConfirmar: () => void
   onCancelar: () => void
+  /** Texto del recuadro de advertencia (cambia según lo que se confirma). */
+  aviso?: string
 }
+
+const AVISO_POR_DEFECTO = 'Este cambio se aplicará de inmediato. Si no lo reconoces, cancela y cambia tu contraseña desde esta misma sección.'
 
 const legible = (valor: string) => valor || 'Sin registrar'
 
-export function ConfirmarCambiosModal({ open, cambios, nombre, correo, guardando, onConfirmar, onCancelar }: ConfirmarCambiosModalProps) {
+export function ConfirmarCambiosModal({ open, cambios, nombre, correo, guardando, onConfirmar, onCancelar, aviso = AVISO_POR_DEFECTO }: ConfirmarCambiosModalProps) {
   useEffect(() => {
     if (!open) return
     document.body.style.overflow = 'hidden'
@@ -128,7 +132,7 @@ export function ConfirmarCambiosModal({ open, cambios, nombre, correo, guardando
             style={{ background: 'color-mix(in srgb, var(--color-warning-500) 12%, transparent)' }}
           >
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" aria-hidden="true" />
-            <p>Este cambio se aplicará de inmediato. Si no lo reconoces, cancela y cambia tu contraseña desde esta misma sección.</p>
+            <p>{aviso}</p>
           </div>
 
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
