@@ -9,6 +9,8 @@ import type { VentaDetalle } from './modelo'
 interface Props {
   /** Pasajes del período de ambos canales. */
   pasajes: PasajeComercial[]
+  /** Todas las ciudades con agencia, para listar las que no tuvieron ventas. */
+  ciudades: string[]
 }
 
 interface Ciudad {
@@ -39,7 +41,18 @@ function agruparCiudades(filas: VentaDetalle[], lado: 'origen' | 'destino'): Ciu
   return [...grupos.values()].filter((ciudad) => ciudad.pasajes > 0).sort((a, b) => b.pasajes - a.pasajes)
 }
 
-function RankingCiudades({ titulo, detalle, ciudades, Icono, paleta }: { titulo: string; detalle: string; ciudades: Ciudad[]; Icono: typeof MapPin; paleta: string[] }) {
+/** Ciudades del catálogo que no aparecen en el ranking (no tuvieron pasajes), en orden alfabético. */
+function ciudadesSinVentas(catalogo: string[], ranking: Ciudad[]): string[] {
+  const conVentas = new Set(ranking.map((ciudad) => ciudad.nombre))
+  return catalogo.filter((nombre) => !conVentas.has(nombre)).sort((a, b) => a.localeCompare(b, 'es'))
+}
+
+/** Une nombres como en una frase: "A", "A y B", "A, B y C". */
+function enumerar(nombres: string[]): string {
+  return nombres.length <= 1 ? nombres.join('') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+}
+
+function RankingCiudades({ titulo, detalle, ciudades, sinVentas, Icono, paleta }: { titulo: string; detalle: string; ciudades: Ciudad[]; sinVentas: string[]; Icono: typeof MapPin; paleta: string[] }) {
   const [verTodas, setVerTodas] = useState(false)
   const total = ciudades.reduce((suma, ciudad) => suma + ciudad.pasajes, 0)
   const mayor = Math.max(...ciudades.map((ciudad) => ciudad.pasajes), 1)
@@ -74,6 +87,11 @@ function RankingCiudades({ titulo, detalle, ciudades, Icono, paleta }: { titulo:
           )
         })}
       </ol>
+      {lider && sinVentas.length > 0 && (
+        <p className="mt-4 rounded-xl bg-surface-sunken p-3 text-xs text-text-500">
+          <strong className="font-semibold text-text-700">Sin ventas en este período:</strong> {enumerar(sinVentas)}.
+        </p>
+      )}
       {ciudades.length > VISIBLES && (
         <button type="button" onClick={() => setVerTodas(!verTodas)} className="mt-auto self-start pt-4 text-sm font-semibold text-accent-text hover:underline">
           {verTodas ? 'Ver menos' : `Ver las ${ciudades.length} ciudades`}
@@ -84,9 +102,11 @@ function RankingCiudades({ titulo, detalle, ciudades, Icono, paleta }: { titulo:
 }
 
 /** Orígenes y destinos de toda la red, con opción de ver un solo canal. */
-export function OrigenesDestinos({ pasajes }: Props) {
+export function OrigenesDestinos({ pasajes, ciudades }: Props) {
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const filas = detallePorRuta(filtro === 'todos' ? pasajes : pasajes.filter((pasaje) => pasaje.canal === CANAL_API[filtro]))
+  const origenes = agruparCiudades(filas, 'origen')
+  const destinos = agruparCiudades(filas, 'destino')
   const opciones: { valor: Filtro; etiqueta: string }[] = [
     { valor: 'todos', etiqueta: 'Todos' }, { valor: 'web', etiqueta: 'Web' }, { valor: 'agencia', etiqueta: 'Agencia' },
   ]
@@ -106,8 +126,8 @@ export function OrigenesDestinos({ pasajes }: Props) {
         </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <RankingCiudades titulo="¿Desde dónde viajan más?" detalle="Ciudades de origen" ciudades={agruparCiudades(filas, 'origen')} Icono={MapPin} paleta={coloresOrigen} />
-        <RankingCiudades titulo="¿A dónde llegan más?" detalle="Ciudades de destino" ciudades={agruparCiudades(filas, 'destino')} Icono={Flag} paleta={coloresDestino} />
+        <RankingCiudades titulo="¿Desde dónde viajan más?" detalle="Ciudades de origen" ciudades={origenes} sinVentas={ciudadesSinVentas(ciudades, origenes)} Icono={MapPin} paleta={coloresOrigen} />
+        <RankingCiudades titulo="¿A dónde llegan más?" detalle="Ciudades de destino" ciudades={destinos} sinVentas={ciudadesSinVentas(ciudades, destinos)} Icono={Flag} paleta={coloresDestino} />
       </div>
     </section>
   )

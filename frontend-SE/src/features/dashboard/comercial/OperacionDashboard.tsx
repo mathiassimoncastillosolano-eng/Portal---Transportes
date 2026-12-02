@@ -14,6 +14,8 @@ interface Props {
 interface PropsPanorama extends Props {
   /** Pasajes del período (ambos canales), para orígenes y destinos. */
   pasajes: PasajeComercial[]
+  /** Ciudades con agencia (para decir cuáles no tuvieron ventas). */
+  ciudades: string[]
 }
 
 const moneda = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', maximumFractionDigits: 0 })
@@ -381,7 +383,7 @@ export function IncidenciasResumen({ datos, periodo }: Props) {
 }
 
 /** Contenido de la vista "Rutas y ocupación". */
-export function PanoramaRutas({ datos, periodo, pasajes }: PropsPanorama) {
+export function PanoramaRutas({ datos, periodo, pasajes, ciudades }: PropsPanorama) {
   const total = { ...datos.ocupacion, porcentaje: porcentajeOcupacion(datos.ocupacion) }
 
   return (
@@ -389,7 +391,7 @@ export function PanoramaRutas({ datos, periodo, pasajes }: PropsPanorama) {
       <div className="grid gap-4 md:grid-cols-2">
         <article className="rounded-2xl border border-border bg-surface-card p-5 shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-[0.1em] text-text-500">Ocupación del período</p>
-          <p className="mt-3 font-display text-3xl font-bold tabular-nums text-text-900">{total.porcentaje.toFixed(1)} %</p>
+          <p className="mt-3 font-display text-3xl font-bold tabular-nums text-text-900">{total.porcentaje.toFixed(2)} %</p>
           <p className="mt-2 text-xs text-text-500">{numero.format(total.vendidos)} asientos ocupados de {numero.format(total.capacidad)} disponibles · salidas de los últimos {periodo} días</p>
         </article>
         <article className="rounded-2xl border border-warning-500/30 bg-warning-50 p-5 shadow-sm">
@@ -413,7 +415,7 @@ export function PanoramaRutas({ datos, periodo, pasajes }: PropsPanorama) {
           : <ul className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">{datos.ocupacionPorRuta.map((fila) => <MedidorOcupacion key={fila.nombre} fila={fila} />)}</ul>}
       </article>
 
-      <OrigenesDestinos pasajes={pasajes} />
+      <OrigenesDestinos pasajes={pasajes} ciudades={ciudades} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Ranking titulo="Rutas de mayor ingreso" detalle={`5 rutas principales de ambos canales · últimos ${periodo} días`} filas={datos.rutasPorIngreso} />
