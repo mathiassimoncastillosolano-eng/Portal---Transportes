@@ -9,7 +9,6 @@ import {
 } from './calculos'
 import { AvisoSinVentasAgencia, EtiquetaDatos } from './Avisos'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
-import { ConversionPortal } from './OperacionDashboard'
 import { coloresInfografia, coloresRanking } from './paletaRanking'
 import { TemaComercial } from './TemaComercial'
 
@@ -503,8 +502,6 @@ export function DetalleCanal({ canal, datos, modoEjemplo = false, onClose, pesta
               </div>
             </details>
           </section>
-
-          {esWeb && <ConversionPortal />}
         </>}
 
         <p className="text-xs text-text-500">{modoEjemplo ? 'Vista de ejemplo: las cifras de este detalle son simuladas.' : 'Cifras de ventas pagadas y no reembolsadas. Las postergaciones, reembolsos y pagos fallidos son de todo el canal en el período.'}</p>
