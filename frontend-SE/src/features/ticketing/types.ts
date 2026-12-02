@@ -10,7 +10,7 @@ export const PASOS: { id: PasoId; label: string }[] = [
 ]
 
 export const MAX_ASIENTOS = 6
-export const MINUTOS_BLOQUEO = 3
+export const MINUTOS_BLOQUEO = 10
 
 export type OrigenDni = '' | 'BD' | 'APIPERU' | 'MANUAL'
 
