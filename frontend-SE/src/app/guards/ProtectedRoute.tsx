@@ -18,12 +18,12 @@ interface ProtectedRouteProps {
  * inicial comprobando si ya existe una sesión guardada (ver `authStore`).
  */
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const status = useAuthStore((s) => s.status)
-  const init = useAuthStore((s) => s.init)
+  const status = useAuthStore((s) => s.status) //revisa status session
+  const init = useAuthStore((s) => s.init) //trae función ...
 
   useEffect(() => {
     init()
-    // Se ejecuta una sola vez, al montar la app.
+    // Revisa si hay una sesión guardada (una sola vez, al montar la app)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

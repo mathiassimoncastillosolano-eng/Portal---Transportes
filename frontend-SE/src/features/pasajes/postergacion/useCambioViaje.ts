@@ -273,6 +273,7 @@ export function useCambioViaje(pasaje: ViajeHistorial) {
     }
   }, [requierePago, idPasaje])
 
+  //ELEGIR VIAJE(LIBERA ANTERIORES)
   const elegirViaje = useCallback((viaje: ViajeConsulta) => {
     const actual = estadoRef.current
     if (actual.viaje && actual.viaje.id !== viaje.id && actual.sesion) {
@@ -281,6 +282,7 @@ export function useCambioViaje(pasaje: ViajeHistorial) {
     despachar({ tipo: 'viaje', viaje })
   }, [])
 
+  //COTIZACIÓN
   const cotizar = useCallback(
     async (idViaje: number, idAsiento: number) => {
       try {
@@ -293,7 +295,7 @@ export function useCambioViaje(pasaje: ViajeHistorial) {
     [idPasaje],
   )
 
-  // Un cambio de viaje usa un solo asiento.
+  //BLOQUEAR ASIENTO NUEVO
   const alternarAsiento = useCallback(
     async (elegido: AsientoConsulta) => {
       const { viaje, asiento, sesion, apartando } = estadoRef.current
