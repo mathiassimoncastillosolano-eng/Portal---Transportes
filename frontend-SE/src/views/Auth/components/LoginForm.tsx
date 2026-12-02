@@ -26,13 +26,13 @@ export function LoginForm() {
   const passwordRef = useRef<HTMLInputElement>(null)
 
   async function enviar(e: FormEvent) {
-    e.preventDefault()
-    if (enviando) return
+    e.preventDefault() // evitar recarga de página en el navegador
+    if (enviando) return // evita doble click en inciar sesión
     setEnviando(true)
     const resultado = await login(email, password)
     setEnviando(false)
 
-    if (!resultado.ok) {
+    if (!resultado.ok) { //fallo
       setError(resultado.message)
       setPassword('')
       window.requestAnimationFrame(() => passwordRef.current?.focus())

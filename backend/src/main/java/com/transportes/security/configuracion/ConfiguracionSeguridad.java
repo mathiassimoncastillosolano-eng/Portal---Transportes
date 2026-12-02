@@ -87,43 +87,54 @@ public class ConfiguracionSeguridad {
                                                 // Portal: público.
                                                 .requestMatchers(HttpMethod.POST, "/api/usuarios/registro").permitAll()
                                                 .requestMatchers("/api/auth/login").permitAll()
+                                                
                                                 // Login del Sistema Empresarial: público; el servicio rechaza a
                                                 // quien no sea empleado.
                                                 .requestMatchers(HttpMethod.POST, "/api/auth/login-empresarial")
                                                 .permitAll()
+                                                
                                                 // Login o registro con Google: público; el servicio valida el
                                                 // token de Google.
                                                 .requestMatchers(HttpMethod.POST, "/api/auth/google").permitAll()
+                                                
                                                 // Recuperar contraseña: público; lo que autoriza es el código
                                                 // enviado al correo.
                                                 .requestMatchers(HttpMethod.POST, "/api/auth/password-reset/**")
                                                 .permitAll()
+                                                
                                                 // Perfil, logout y vincular Google: piden sesión (JWT).
                                                 .requestMatchers("/api/usuarios/**", "/api/auth/logout",
                                                                 "/api/auth/google/vincular")
                                                 .authenticated()
+                                                
                                                 // Buscar pasajeros por DNI: pide sesión porque devuelve datos
                                                 // personales.
                                                 .requestMatchers("/api/pasajeros/**").authenticated()
+                                                
                                                 // Libro de Reclamaciones: público; ver una constancia pide el
                                                 // token de la constancia.
                                                 .requestMatchers(HttpMethod.POST, "/api/reclamos").permitAll()
                                                 .requestMatchers(HttpMethod.GET, "/api/reclamos/**").permitAll()
+                                                
                                                 // Panel de clientes del Sistema Empresarial: solo roles AGENCIA o
                                                 // GERENTE (datos personales).
                                                 .requestMatchers("/api/clientes/**").hasAnyRole("AGENCIA", "GERENTE")
+                                                
                                                 // Cambio de viajes: solo el personal de agencia (el gerente no).
                                                 // Va antes de /api/pasajes/** porque gana la primera regla que coincide.
                                                 .requestMatchers("/api/pasajes/*/cambio-viaje/**").hasRole("AGENCIA")
                                                 .requestMatchers("/api/pasajes/**").hasAnyRole("AGENCIA", "GERENTE")
+
                                                 // Venta y pago en agencia (HU-05): solo el personal de agencia.
                                                 .requestMatchers("/api/ventas/**").hasRole("AGENCIA")
-                                                // Dashboard del Sistema Empresarial: solo el gerente (ventas e
-                                                // ingresos de toda la empresa).
+                                                
+                                                // Dashboard del Sistema Empresarial: solo el gerente (ventas e ingresos de toda la empresa).
                                                 .requestMatchers("/api/dashboard/**").hasRole("GERENTE")
                                                 .requestMatchers(HttpMethod.GET, "/api/pagos/configuracion").permitAll()
+                                                
                                                 // Pagos: piden sesión (la compra queda a nombre del usuario).
                                                 .requestMatchers("/api/pagos/**").authenticated()
+                                                
                                                 // Todo lo demás es público (búsqueda de viajes, destinos,
                                                 // servicios, asientos...).
                                                 .anyRequest().permitAll())
