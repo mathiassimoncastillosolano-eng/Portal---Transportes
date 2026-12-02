@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { perfilService } from '@/services/api/perfilService'
 import { esApiError } from '@/services/api/httpClient'
+import { ConfirmarCambiosModal } from './ConfirmarCambiosModal'
 import { useToastStore } from '@/stores/toastStore'
 
 interface Campos {
@@ -32,16 +33,26 @@ function fortaleza(clave: string) {
   return { puntos, ...niveles[puntos] }
 }
 
+interface Props {
+  /** Nombre y correo del empleado, para mostrarlos en el modal de verificación. */
+  nombre: string
+  correo: string
+}
+
+/** La contraseña nunca se muestra en el modal: solo puntos, con el mismo largo (máximo 12). */
+const ocultar = (clave: string) => '•'.repeat(Math.min(clave.length, 12))
+
 /**
  * Bloque "Seguridad" de Mi perfil: cambia la contraseña pidiendo la actual
- * (PUT /api/usuarios/contrasena).
+ * (PUT /api/usuarios/contrasena). Antes de guardar, un modal pide confirmar el cambio.
  */
-export function CambiarContrasena() {
+export function CambiarContrasena({ nombre, correo }: Props) {
   const avisar = useToastStore((s) => s.push)
   const [campos, setCampos] = useState<Campos>(vacio)
   const [errores, setErrores] = useState<Partial<Record<keyof Campos, string>>>({})
   const [visible, setVisible] = useState(false)
   const [guardando, setGuardando] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
   const nivel = fortaleza(campos.contrasenaNueva)
   const completo = campos.contrasenaActual && campos.contrasenaNueva && campos.confirmacion
 
@@ -59,11 +70,17 @@ export function CambiarContrasena() {
     return nuevos
   }
 
-  async function guardar(evento: FormEvent) {
+  /** Paso 1: al enviar el formulario se valida y, si todo está bien, se abre el modal de verificación. */
+  function solicitarCambio(evento: FormEvent) {
     evento.preventDefault()
     const nuevos = validar()
     setErrores(nuevos)
     if (Object.keys(nuevos).length > 0) return
+    setConfirmando(true)
+  }
+
+  /** Paso 2: el empleado confirmó en el modal; recién aquí se guarda. */
+  async function guardar() {
     setGuardando(true)
     try {
       await perfilService.cambiarContrasena(campos)
@@ -75,13 +92,14 @@ export function CambiarContrasena() {
       else avisar({ tone: 'danger', title: 'No se pudo cambiar la contraseña', description: mensaje })
     } finally {
       setGuardando(false)
+      setConfirmando(false)
     }
   }
 
   const tipo = visible ? 'text' : 'password'
 
   return (
-    <form onSubmit={guardar} noValidate className="space-y-4 rounded-2xl border border-border bg-surface-card p-5 shadow-sm sm:p-6">
+    <form onSubmit={solicitarCambio} noValidate className="space-y-4 rounded-2xl border border-border bg-surface-card p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text-900"><ShieldCheck size={18} aria-hidden="true" />Seguridad</h2>
@@ -112,6 +130,16 @@ export function CambiarContrasena() {
       <div className="flex justify-end border-t border-border pt-4">
         <Button type="submit" variant="primary" loading={guardando} disabled={!completo} iconLeft={<KeyRound size={16} />}>Cambiar contraseña</Button>
       </div>
+      <ConfirmarCambiosModal
+        open={confirmando}
+        cambios={[{ etiqueta: 'Contraseña', antes: ocultar(campos.contrasenaActual), despues: ocultar(campos.contrasenaNueva) }]}
+        nombre={nombre}
+        correo={correo}
+        guardando={guardando}
+        onConfirmar={guardar}
+        onCancelar={() => setConfirmando(false)}
+        aviso="Tu contraseña cambiará de inmediato. La próxima vez que inicies sesión tendrás que usar la nueva."
+      />
     </form>
   )
 }

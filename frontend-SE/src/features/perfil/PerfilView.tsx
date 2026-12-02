@@ -10,7 +10,9 @@ import { CambiarContrasena } from './CambiarContrasena'
 import { ConfirmarCambiosModal } from './ConfirmarCambiosModal'
 import { useToastStore } from '@/stores/toastStore'
 
-const TELEFONO_VALIDO = /^$|^[0-9+\s-]{6,20}$/
+/** Celular: vacío (sin registrar) o exactamente 9 dígitos del 0 al 9. */
+const TELEFONO_VALIDO = /^$|^\d{9}$/
+const DIGITOS_CELULAR = 9
 const rolVisible: Record<string, string> = { manager: 'Gerente', staff: 'Personal de agencia', admin: 'Administrador', owner: 'Propietario' }
 
 interface Formulario {
@@ -60,7 +62,7 @@ export function PerfilView() {
 
   function validar(datos: Formulario) {
     const nuevos: Partial<Record<keyof Formulario, string>> = {}
-    if (!TELEFONO_VALIDO.test(datos.nroTelefono)) nuevos.nroTelefono = 'Usa solo números, espacios, + o - (6 a 20 caracteres).'
+    if (!TELEFONO_VALIDO.test(datos.nroTelefono)) nuevos.nroTelefono = `El celular debe tener ${DIGITOS_CELULAR} dígitos (solo números).`
     return nuevos
   }
 
@@ -90,8 +92,12 @@ export function PerfilView() {
     }
   }
 
-  const cambiar = (campo: keyof Formulario) => (evento: React.ChangeEvent<HTMLInputElement>) =>
-    setFormulario((actual) => ({ ...actual, [campo]: evento.target.value }))
+  /** El celular solo acepta números: se quita todo lo que no sea dígito y se corta en 9. */
+  const cambiarCelular = (evento: React.ChangeEvent<HTMLInputElement>) => {
+    const soloDigitos = evento.target.value.replace(/\D/g, '').slice(0, DIGITOS_CELULAR)
+    setFormulario((actual) => ({ ...actual, nroTelefono: soloDigitos }))
+    setErrores((actual) => ({ ...actual, nroTelefono: undefined }))
+  }
 
   const nombreCompleto = `${formulario.nombres} ${formulario.apellidos}`.trim() || user?.name || ''
   const rol = rolVisible[user?.role ?? ''] ?? user?.role ?? ''
@@ -137,7 +143,7 @@ export function PerfilView() {
 
             <section className="space-y-4 border-t border-border pt-6">
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text-900"><Phone size={18} aria-hidden="true" />Contacto</h2>
-              <Input label="Número de celular" type="tel" inputMode="tel" placeholder="Ej. 987 654 321" value={formulario.nroTelefono} onChange={cambiar('nroTelefono')} error={errores.nroTelefono} maxLength={20} autoComplete="tel" />
+              <Input label="Número de celular" type="tel" inputMode="numeric" pattern="[0-9]*" placeholder="Ej. 987654321" value={formulario.nroTelefono} onChange={cambiarCelular} error={errores.nroTelefono} hint={errores.nroTelefono ? undefined : `${formulario.nroTelefono.length} de ${DIGITOS_CELULAR} dígitos`} maxLength={DIGITOS_CELULAR} autoComplete="tel" />
               <div>
                 <p className="mb-1.5 text-sm font-medium text-text-700">Correo</p>
                 <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-sunken px-3 py-2.5 text-sm text-text-700">
@@ -154,7 +160,7 @@ export function PerfilView() {
               <Button type="submit" variant="accent" loading={guardando} disabled={!hayCambios} iconLeft={<Save size={16} />}>Guardar cambios</Button>
             </div>
           </form>
-          <CambiarContrasena />
+          <CambiarContrasena nombre={nombreCompleto} correo={correo} />
           </div>
         </div>
       )}
